@@ -116,6 +116,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base-db",
+ "prost",
+ "prost-build",
  "serde",
  "serde_json",
  "tempfile",
