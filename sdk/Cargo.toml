@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
 "app-account",
+"app-ai",
 "app-calendar",
 "app-chat",
 "app-common",
@@ -56,6 +57,7 @@ rustls = { version = "0.23", features = ["ring"] }
 prost-build-config = { path = "../tool/prost-build-config" }
 
 app-account = { path = "./app-account" }
+app-ai = { path = "./app-ai" }
 app-calendar = { path = "./app-calendar" }
 app-chat = { path = "./app-chat" }
 app-common = { path = "./app-common" }
