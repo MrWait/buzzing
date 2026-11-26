@@ -218,7 +218,7 @@ class MeetingLogic extends ChangeNotifier {
       }
       for (var pid in prevPeers.difference(newPeers)) {
         if (pid != uid) {
-          _addSystemMessage('${pid} ${t.leftMeeting}');
+          _addSystemMessage('$pid ${t.leftMeeting}');
         }
       }
       prevPeers

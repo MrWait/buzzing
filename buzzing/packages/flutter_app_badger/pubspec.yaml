@@ -1,0 +1,24 @@
+name: flutter_app_badger
+description: 本地 fork：上游 1.5.0（2022-09）已停更，缺少 AGP 8+ 必需的 namespace 与 Dart 3 约束，此处仅做构建兼容性修补。
+version: 1.5.0+local.1
+homepage: https://github.com/g123k/flutter_app_badger
+publish_to: none
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: fr.g123k.flutterappbadger
+        pluginClass: FlutterAppBadgerPlugin
+      ios:
+        pluginClass: FlutterAppBadgerPlugin
+      macos:
+        pluginClass: FlutterAppBadgerPlugin
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"

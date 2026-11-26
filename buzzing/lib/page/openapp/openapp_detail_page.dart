@@ -6,7 +6,7 @@ import 'package:buzzing/utils/logger_util.dart';
 class OpenAppDetailPage extends StatefulWidget {
   final OpenAppService service;
   final Map<String, dynamic> app;
-  const OpenAppDetailPage({required this.service, required this.app});
+  const OpenAppDetailPage({super.key, required this.service, required this.app});
 
   @override
   State<OpenAppDetailPage> createState() => _OpenAppDetailPageState();
@@ -433,7 +433,7 @@ class _OpenAppDetailPageState extends State<OpenAppDetailPage>
                 if (isNew) {
                   await widget.service.createWebhook(appId, data);
                 } else {
-                  await widget.service.updateWebhook(appId, webhook!['id'] as int, data);
+                  await widget.service.updateWebhook(appId, webhook['id'] as int, data);
                 }
                 Navigator.pop(ctx);
                 _webhooks = await widget.service.listWebhooks(appId);

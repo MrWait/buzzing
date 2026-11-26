@@ -1,5 +1,4 @@
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/widget/verify_code_send_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +6,7 @@ import 'package:buzzing/utils/screen_ext.dart';
 
 class CodeInputBox extends StatelessWidget {
   const CodeInputBox({
-    Key? key,
+    super.key,
     required this.controller,
     required this.labelStyle,
     required this.textStyle,
@@ -16,7 +15,7 @@ class CodeInputBox extends StatelessWidget {
     this.maxLength,
     this.autofocus = false,
     required this.onClickCodeBtn,
-  }) : super(key: key);
+  });
   final TextStyle labelStyle;
   final TextStyle textStyle;
   final TextStyle hintStyle;
@@ -38,7 +37,7 @@ class CodeInputBox extends StatelessWidget {
         children: [
           Text(t.verificationCode, style: labelStyle),
           SizedBox(height: 10.h),
-          Container(
+          SizedBox(
             height: 28.h,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,

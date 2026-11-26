@@ -4,7 +4,6 @@ import 'package:buzzing/controller/im.dart';
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/chat.pb.dart';
 import 'package:buzzing/models/idl/entity.pb.dart';
-import 'package:buzzing/models/idl/entity.pbenum.dart';
 import 'package:buzzing/page/chat/group_share.dart';
 import 'package:buzzing/page/chat/announcement_page.dart';
 import 'package:buzzing/provider/im_provider.dart';

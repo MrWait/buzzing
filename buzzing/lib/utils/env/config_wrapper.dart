@@ -4,13 +4,13 @@ import 'package:buzzing/utils/env/env_config.dart';
 import 'package:buzzing/utils/logger_util.dart';
 
 class ConfigWrapper extends StatelessWidget {
-  ConfigWrapper({Key? key, this.config, this.child});
+  const ConfigWrapper({super.key, this.config, this.child});
 
   @override
   Widget build(BuildContext context) {
-    Config.DEBUG = this.config?.debug;
+    Config.DEBUG = config?.debug;
     L.d("ConfigWrapper build ${Config.DEBUG}");
-    return new _InheritedConfig(config: this.config, child: this.child!);
+    return _InheritedConfig(config: config, child: child!);
   }
 
   static EnvConfig? of(BuildContext context) {

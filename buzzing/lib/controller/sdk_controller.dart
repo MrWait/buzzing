@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -102,7 +101,7 @@ class SdkController {
     var docDir = (await getApplicationDocumentsDirectory()).path;
     var cacheDir = (await getApplicationCacheDirectory()).path;
     var downloadDir = (await getDownloadsDirectory())?.path;
-    L.d("${currentDir}  ${userStore}, doc: ${docDir}, cache: ${cacheDir}, download: ${downloadDir}");
+    L.d("$currentDir  $userStore, doc: $docDir, cache: $cacheDir, download: $downloadDir");
     init.appId = "buzzing";
     init.appVersion = "0.1.0";
     init.env = EnvChannel.ENV_DEV;
@@ -115,13 +114,13 @@ class SdkController {
     init.isRelease = false;
     init.deviceModel = "Windows";
     init.deviceId = "123456";
-    L.d("init request ${init}");
+    L.d("init request $init");
 
     //L.d("get ${greeting}");
 
     await RustLib.init();
     var ret = await buzzingInit(param: init.writeToBuffer().toList());
-    L.d("init ret ${ret}");
+    L.d("init ret $ret");
     initSdkPushHandler();
     initSdkInvokeHandler();
     // var data = await invokeAsync(Command.ACK, Uint8List.fromList([7, 8, 9]));
@@ -171,7 +170,7 @@ class SdkController {
     req.unionClientConfig = unionClientConfig;
     this.token = token;
     var data = await invokeAsync(Command.USER_LOGIN, req.writeToBuffer());
-    L.d("invoke login return ${data}");
+    L.d("invoke login return $data");
     L.d("call login finish");
     userId = uid;
     eventBus.emit(GlobalEvent.logined);
@@ -199,7 +198,7 @@ class SdkController {
         if (resp.status == 200 || resp.status == 0) {
           return (code: resp.status, data: resp.payload);
         } else {
-          L.e("invoke sdk response error, ${command}, ${seq}, ${resp.status}");
+          L.e("invoke sdk response error, $command, $seq, ${resp.status}");
           return (code: resp.status, data: null);
         }
       } else {

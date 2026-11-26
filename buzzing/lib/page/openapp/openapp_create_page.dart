@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 class OpenAppCreatePage extends StatefulWidget {
   final OpenAppService service;
-  const OpenAppCreatePage({required this.service});
+  const OpenAppCreatePage({super.key, required this.service});
 
   @override
   State<OpenAppCreatePage> createState() => _OpenAppCreatePageState();

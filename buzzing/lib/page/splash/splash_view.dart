@@ -1,15 +1,14 @@
-import 'package:buzzing/ffi/rust/api/flutter.dart';
-import 'package:buzzing/page/splash/splash_logic.dart';
 import 'package:buzzing/provider/page_providers.dart';
 import 'package:buzzing/res/images.dart';
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:buzzing/utils/screen_ext.dart';
 import 'package:go_router/go_router.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
+  const SplashPage({super.key});
+
   @override
   ConsumerState<SplashPage> createState() => _SplashPageState();
 }

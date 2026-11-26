@@ -34,7 +34,7 @@ class ScheduleDetailPage extends ConsumerWidget {
         if (hasCycle) _infoRow(Icons.repeat, _recurrenceLabel(s)),
         if (s.notifyTime.isNotEmpty) _infoRow(Icons.notifications, s.notifyTime.map((m) {
           if (m == 0) return t.atTime;
-          if (m < 60) return "${m}${t.minUnit}";
+          if (m < 60) return "$m${t.minUnit}";
           if (m < 1440) return "${m ~/ 60}${t.hrUnit}";
           return "${m ~/ 1440}${t.dayUnit}";
         }).join(", ")),

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -20,8 +19,8 @@ class FocusDetector extends StatefulWidget {
     this.onVisibilityLost,
     this.onForegroundGained,
     this.onForegroundLost,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   _FocusDetectorState createState() => _FocusDetectorState();

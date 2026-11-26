@@ -1,0 +1,36 @@
+group 'fr.g123k.flutterappbadge.flutterappbadger'
+version '1.0-SNAPSHOT'
+
+// 本地 fork 说明：上游 1.5.0 用 AGP 4.1.0 + compileSdkVersion 29 且没有 namespace，
+// 在 AGP 8 起就无法构建、AGP 9 直接报 "Namespace not specified"。
+// 这里去掉自带的 buildscript classpath（避免钉死 AGP 版本），改用宿主工程的 AGP/Gradle。
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'fr.g123k.flutterappbadger'
+    compileSdk flutter.compileSdkVersion
+
+    defaultConfig {
+        minSdk 24
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    lint {
+        disable 'InvalidPackage'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    //noinspection GradleDependency
+    implementation "me.leolin:ShortcutBadger:1.1.22@aar"
+}

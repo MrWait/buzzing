@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ContactPage extends ConsumerWidget {
+  const ContactPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isMobile) {
@@ -39,7 +41,7 @@ class _ContactDesktop extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
-                Container(child: HeaderBarWindows()),
+                HeaderBarWindows(),
                 Expanded(
                   child: Row(
                     children: [
@@ -252,7 +254,7 @@ class ContactOrgPage extends ConsumerWidget {
                                 return _UserItem(
                                     user: ctl.filteredUsers[index - ctl.currentDepts.length]);
                               },
-                              separatorBuilder: (_, __) => Divider(height: 1, indent: 60),
+                              separatorBuilder: (_, _) => Divider(height: 1, indent: 60),
                             ),
                     ),
                   ],
@@ -366,6 +368,8 @@ class ContactUserProfilePage extends ConsumerWidget {
 }
 
 class ContactSidebar extends ConsumerWidget {
+  const ContactSidebar({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -377,7 +381,7 @@ class ContactSidebar extends ConsumerWidget {
       builder: (context, _) {
         return Container(
           width: 220,
-          color: cs.surfaceVariant,
+          color: cs.surfaceContainerHighest,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -446,6 +450,8 @@ class ContactSidebar extends ConsumerWidget {
 }
 
 class ContentArea extends ConsumerWidget {
+  const ContentArea({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ctl = ref.watch(contactLogicProvider);
@@ -465,6 +471,8 @@ class ContentArea extends ConsumerWidget {
 }
 
 class OrganizationView extends ConsumerWidget {
+  const OrganizationView({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -497,7 +505,7 @@ class OrganizationView extends ConsumerWidget {
                             user: ctl
                                 .filteredUsers[index - ctl.currentDepts.length]);
                       },
-                      separatorBuilder: (_, __) =>
+                      separatorBuilder: (_, _) =>
                           Divider(height: 1, indent: 60),
                     ),
             ),

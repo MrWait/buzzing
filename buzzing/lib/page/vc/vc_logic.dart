@@ -22,12 +22,12 @@ typedef JoinMeetingApi = Future<bool> Function(String roomId, String? password);
 class VcLogic extends ChangeNotifier {
   VcLogic({
     required this.token,
-    String uid = '',
+    this.uid = '',
     this.userName = '',
-    String? roomId,
-    String? roomTitle,
+    this._roomId,
+    this._roomTitle,
     this.joinApi,
-  }) : uid = uid, _roomId = roomId, _roomTitle = roomTitle;
+  });
 
   final String token;
   String uid;

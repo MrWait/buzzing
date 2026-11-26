@@ -33,7 +33,7 @@ class MeetingVideoView extends StatelessWidget {
   final void Function(String deviceId) onSelectCamera;
   final String myUid;
 
-  const MeetingVideoView({
+  const MeetingVideoView({super.key,
     required this.localRenderer,
     required this.remoteRenderers,
     required this.inCalling,

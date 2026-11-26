@@ -1,4 +1,3 @@
-import 'package:buzzing/controller/sdk_controller.dart';
 import 'package:buzzing/page/openapp/openapp_create_page.dart';
 import 'package:buzzing/page/openapp/openapp_detail_page.dart';
 import 'package:buzzing/provider/sdk_provider.dart';
@@ -8,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class OpenAppListPage extends ConsumerStatefulWidget {
+  const OpenAppListPage({super.key});
+
   @override
   ConsumerState<OpenAppListPage> createState() => _OpenAppListPageState();
 }

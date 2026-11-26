@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/utils/config/config.dart';
 import 'package:buzzing/i18n/strings.g.dart';
 import '../office_logic.dart';

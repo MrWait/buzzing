@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:buzzing/controller/im.dart';
 import 'package:buzzing/i18n/strings.g.dart';
@@ -26,6 +25,8 @@ import 'package:mime_type/mime_type.dart';
 import 'package:path/path.dart' as p;
 
 class MessageInput extends ConsumerWidget {
+  const MessageInput({super.key});
+
   /// 编辑器键盘事件处理：
   /// 单独按 Enter → 发送消息；Alt/Shift/Option + Enter → 插入换行。
   KeyEventResult? _onEditorKey(KeyEvent event, ImController im) {
@@ -355,7 +356,7 @@ class MessageInput extends ConsumerWidget {
     final stashId = await im.preSendMessage(im.chatId, draftMsg);
     if (stashId == null) return;
 
-    final taskKey = 'upload_task_${stashId}';
+    final taskKey = 'upload_task_$stashId';
 
     // 2. Persist upload task via SDK setting store
     try {
@@ -678,7 +679,7 @@ class MentionPopup extends StatelessWidget {
   final Offset offset;
   final Function? onTap;
 
-  MentionPopup({
+  const MentionPopup({super.key,
     this.onTap,
     required this.candidates,
     required this.layerLink,
@@ -689,7 +690,7 @@ class MentionPopup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned(
       width: 160,
-      child: Container(
+      child: SizedBox(
         width: 160,
         child: CompositedTransformFollower(
           link: layerLink,

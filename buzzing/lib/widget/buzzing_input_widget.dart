@@ -8,7 +8,7 @@ class BuzzingInputWidget extends StatefulWidget {
   final TextStyle? textStyle;
   final TextEditingController? controller;
 
-  BuzzingInputWidget(
+  const BuzzingInputWidget(
       {Key? super.key,
       this.hintText,
       this.iconData,
@@ -18,19 +18,19 @@ class BuzzingInputWidget extends StatefulWidget {
       this.obscureText = false});
 
   @override
-  _BuzzingInputWidgetState createState() => new _BuzzingInputWidgetState();
+  _BuzzingInputWidgetState createState() => _BuzzingInputWidgetState();
 }
 
 class _BuzzingInputWidgetState extends State<BuzzingInputWidget> {
   @override
   Widget build(BuildContext context) {
-    return new TextField(
+    return TextField(
         controller: widget.controller,
         onChanged: widget.onChanged,
         obscureText: widget.obscureText,
-        decoration: new InputDecoration(
+        decoration: InputDecoration(
           hintText: widget.hintText,
-          icon: widget.iconData == null ? null : new Icon(widget.iconData),
+          icon: widget.iconData == null ? null : Icon(widget.iconData),
         ),
         magnifierConfiguration: TextMagnifierConfiguration(magnifierBuilder: (
           BuildContext context,

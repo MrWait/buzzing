@@ -22,7 +22,7 @@ class MeetingControls extends StatelessWidget {
   final VoidCallback onToggleCamera;
   final void Function(String deviceId) onSelectCamera;
 
-  const MeetingControls({
+  const MeetingControls({super.key,
     required this.isScreenSharing,
     required this.onToggleScreenShare,
     required this.onHangUp,

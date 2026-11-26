@@ -27,7 +27,7 @@ class MemberPickerPanel extends StatelessWidget {
   final MemberPickerController ctl;
   final double? height;
 
-  MemberPickerPanel({required this.ctl, this.height});
+  const MemberPickerPanel({super.key, required this.ctl, this.height});
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +35,7 @@ class MemberPickerPanel extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        border: Border.all(color: cs.surfaceVariant),
+        border: Border.all(color: cs.surfaceContainerHighest),
         borderRadius: BorderRadius.circular(6),
       ),
       clipBehavior: Clip.antiAlias,
@@ -53,7 +53,7 @@ class MemberPicker extends StatefulWidget {
   final ImController im;
   final MemberPickerOptions options;
 
-  MemberPicker({required this.im, required this.options});
+  const MemberPicker({super.key, required this.im, required this.options});
 
   @override
   State<MemberPicker> createState() => _MemberPickerState();
@@ -89,7 +89,7 @@ class _MemberPickerState extends State<MemberPicker> {
         return Dialog(
           insetPadding: EdgeInsets.symmetric(horizontal: 80, vertical: 60),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          child: Container(
+          child: SizedBox(
             width: 680,
             height: 480,
             child: Column(
@@ -113,7 +113,7 @@ class _MemberPickerState extends State<MemberPicker> {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: cs.surfaceVariant)),
+        border: Border(top: BorderSide(color: cs.surfaceContainerHighest)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,

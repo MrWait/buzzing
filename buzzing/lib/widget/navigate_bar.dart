@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'button.dart';
 
 class NaviBar extends ConsumerWidget {
+  const NaviBar({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isMobile) return const SizedBox.shrink();
@@ -46,7 +48,7 @@ class NaviBar extends ConsumerWidget {
                 // 桌面端：以对话框模式弹出全局搜索框
                 GlobalSearchDialog.show(context);
               }, Icons.search_rounded),
-              Container(height: 40, child: MainPopup(context)),
+              SizedBox(height: 40, child: MainPopup(context)),
               // 消息入口：显示全局未读角标（跟随 ImController.totalUnread 实时刷新）
               ListenableBuilder(
                   listenable: im,

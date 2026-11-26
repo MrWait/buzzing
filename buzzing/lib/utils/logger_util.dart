@@ -1,4 +1,3 @@
-import 'dart:developer';
 
 import 'package:logger/logger.dart';
 
@@ -47,14 +46,18 @@ class DefaultLogger extends LogPrinter {
   String _levelChar(Level level) {
     return switch (level) {
       Level.all => 'A',
+      // logger 的 verbose/wtf/nothing 是其枚举的已弃用别名，但 switch 需覆盖全部枚举值
+      // ignore: deprecated_member_use
       Level.verbose => 'V',
       Level.trace => 'T',
       Level.debug => 'D',
       Level.info => 'I',
       Level.warning => 'W',
       Level.error => 'E',
+      // ignore: deprecated_member_use
       Level.wtf => 'F',
       Level.fatal => 'X',
+      // ignore: deprecated_member_use
       Level.nothing => 'N',
       Level.off => "O",
     };

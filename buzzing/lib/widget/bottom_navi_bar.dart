@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:buzzing/res/theme.dart';
 
 class BottomNaviBar extends StatelessWidget {
+  const BottomNaviBar({super.key});
+
   @override
   Widget build(BuildContext context) {
     final bt = Theme.of(context).extension<BuzzingTheme>()!;

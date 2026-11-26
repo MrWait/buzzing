@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class HeaderBar extends ConsumerWidget {
   final double height = 44;
+
+  const HeaderBar({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -26,7 +28,7 @@ class HeaderBar extends ConsumerWidget {
               child: Container(
                   alignment: Alignment.centerLeft,
                   height: height,
-                  color: cs.surfaceVariant,
+                  color: cs.surfaceContainerHighest,
                   child: ListenableBuilder(
                       listenable: im,
                       builder: (ctx, _) => AvatarUserPopup(
@@ -41,25 +43,25 @@ class HeaderBar extends ConsumerWidget {
                               radius: 20,
                             ),
                           )))),
-          Container(
+          SizedBox(
             width: height,
             child: Icon(Icons.query_builder, color: cs.primary),
           ),
           Container(
-              color: cs.surfaceVariant,
+              color: cs.surfaceContainerHighest,
               height: height,
               width: 120,
               child: Column(children: [
                 Text("Header", textAlign: TextAlign.center),
               ])),
-          Container(
+          SizedBox(
             width: height,
             child: MainPopup(context),
           ),
           Expanded(
               child: Container(
                   height: height,
-                  color: cs.surfaceVariant,
+                  color: cs.surfaceContainerHighest,
                   child: Row(children: [
                     Spacer(),
                     GestureDetector(
@@ -85,6 +87,8 @@ class HeaderBar extends ConsumerWidget {
 }
 
 class HeaderBarWindows extends StatelessWidget {
+  const HeaderBarWindows({super.key});
+
   @override
   Widget build(BuildContext context) {
     if (!isDesktop) return const SizedBox.shrink();
@@ -100,7 +104,7 @@ class HeaderBarWindows extends StatelessWidget {
             Expanded(
                 child: Container(
                     height: 26,
-                    color: cs.surfaceVariant,
+                    color: cs.surfaceContainerHighest,
                     child: Row(children: [
                       Spacer(),
                       Icon(Icons.minimize, color: cs.primary),

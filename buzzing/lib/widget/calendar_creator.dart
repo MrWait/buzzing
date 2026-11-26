@@ -11,7 +11,7 @@ import 'package:buzzing/utils/logger_util.dart';
 
 class CalendarCreator extends ConsumerWidget {
   final Calendar? editCalendar;
-  const CalendarCreator({this.editCalendar});
+  const CalendarCreator({super.key, this.editCalendar});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

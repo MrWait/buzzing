@@ -13,7 +13,7 @@ import 'package:buzzing/router/router.dart';
 import 'package:window_manager/window_manager.dart';
 
 class BuzzingApp extends ConsumerStatefulWidget {
-  const BuzzingApp({Key? key, required this.channel}) : super(key: key);
+  const BuzzingApp({super.key, required this.channel});
 
   final WindowMethodChannel channel;
 

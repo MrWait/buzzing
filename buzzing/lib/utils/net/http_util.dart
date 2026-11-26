@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
-import 'package:buzzing/utils/config/config.dart';
 import 'package:buzzing/models/model.dart';
 import 'package:buzzing/widget/im_widget.dart';
 import 'package:buzzing/utils/logger_util.dart';
@@ -40,9 +39,9 @@ class HttpUtil {
         }
         return handler.next(options);
       }, onResponse: (response, handler) {
-        L.d("response: ${response}");
+        L.d("response: $response");
         return handler.next(response);
-      }, onError: (DioError e, handler) {
+      }, onError: (DioException e, handler) {
         return handler.next(e);
       }));
     //dio.options.baseUrl = Config.apiUrl();
@@ -96,7 +95,7 @@ class HttpUtil {
         return Future.error(resp.msg);
       }
     } catch (error) {
-      if (error is DioError) {
+      if (error is DioException) {
         if (showErrorToast) IMWidget.showToast(error.message ?? "");
       }
       if (showErrorToast) IMWidget.showToast(error.toString());

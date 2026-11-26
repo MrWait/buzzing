@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }

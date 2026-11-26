@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 class ContactPanel extends StatelessWidget {
   final MemberPickerController ctl;
 
-  ContactPanel({required this.ctl});
+  const ContactPanel({super.key, required this.ctl});
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +16,7 @@ class ContactPanel extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return Container(
       decoration: BoxDecoration(
-        border: Border(right: BorderSide(color: cs.surfaceVariant)),
+        border: Border(right: BorderSide(color: cs.surfaceContainerHighest)),
       ),
       child: Column(
         children: [
@@ -31,7 +31,7 @@ class ContactPanel extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+        border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
       ),
       child: TextField(
         onChanged: ctl.search,
@@ -40,7 +40,7 @@ class ContactPanel extends StatelessWidget {
           hintStyle: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           prefixIcon: Icon(Icons.search, color: cs.onSurfaceVariant, size: 20),
           filled: true,
-          fillColor: cs.surfaceVariant,
+          fillColor: cs.surfaceContainerHighest,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
             borderSide: BorderSide.none,
@@ -121,7 +121,7 @@ class ContactPanel extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+        border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
       ),
       child: Row(
         children: [

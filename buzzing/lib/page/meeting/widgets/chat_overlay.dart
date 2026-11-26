@@ -10,7 +10,7 @@ class ChatOverlay extends StatefulWidget {
   final VoidCallback onToggle;
   final String myUid;
 
-  const ChatOverlay({
+  const ChatOverlay({super.key,
     required this.messages,
     required this.unread,
     required this.open,

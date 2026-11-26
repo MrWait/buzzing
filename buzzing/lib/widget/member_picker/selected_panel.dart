@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 class SelectedPanel extends StatelessWidget {
   final MemberPickerController ctl;
 
-  SelectedPanel({required this.ctl});
+  const SelectedPanel({super.key, required this.ctl});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,7 @@ class SelectedPanel extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+        border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
       ),
       child: Row(
         children: [

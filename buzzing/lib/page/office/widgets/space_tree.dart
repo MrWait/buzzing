@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/i18n/strings.g.dart';
 import '../office_logic.dart';
 
@@ -20,7 +19,7 @@ class SpaceTree extends ConsumerWidget {
         final state = ctl.state;
         return Container(
           width: 220,
-          color: cs.surfaceVariant,
+          color: cs.surfaceContainerHighest,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

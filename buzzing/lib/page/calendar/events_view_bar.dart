@@ -10,7 +10,7 @@ class EventPlanerHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
-  EventPlanerHeader({
+  const EventPlanerHeader({super.key,
     required this.dateText,
     this.onChangeCalendarView,
     this.jumpToday,
@@ -45,7 +45,7 @@ class EventPlanerHeader extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onNext,
           ),
           Text(
-            this.dateText,
+            dateText,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: color,
                 ),

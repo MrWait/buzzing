@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import './focus_detector.dart';
 
 class AppView extends ConsumerWidget {
-  const AppView({Key? key, required this.builder});
+  const AppView({super.key, required this.builder});
   final Widget Function(Locale? locale,
       Widget Function(BuildContext context, Widget? child) builder) builder;
   @override

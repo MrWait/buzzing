@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CalendarSearchDialog extends ConsumerStatefulWidget {
   final String initialText;
-  CalendarSearchDialog({this.initialText = ''});
+  const CalendarSearchDialog({super.key, this.initialText = ''});
 
   @override
   _CalendarSearchDialogState createState() => _CalendarSearchDialogState();
@@ -49,7 +49,7 @@ class _CalendarSearchDialogState extends ConsumerState<CalendarSearchDialog> {
     final ctl = ref.read(calendarLogicProvider);
     return AlertDialog(
       title: Text(t.searchCalendar),
-      content: Container(
+      content: SizedBox(
         width: 320,
         child: Column(
           mainAxisSize: MainAxisSize.min,

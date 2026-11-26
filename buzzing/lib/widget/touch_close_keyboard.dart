@@ -4,8 +4,7 @@ class TouchCloseSoftKeyboard extends StatelessWidget {
   final Widget child;
   final Function? onTouch;
 
-  const TouchCloseSoftKeyboard({Key? key, required this.child, this.onTouch})
-      : super(key: key);
+  const TouchCloseSoftKeyboard({super.key, required this.child, this.onTouch});
 
   @override
   Widget build(BuildContext context) {

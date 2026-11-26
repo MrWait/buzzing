@@ -7,7 +7,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   desktop_multi_window
   file_selector_windows
   flutter_webrtc
-  permission_handler_windows
   screen_capturer_windows
   screen_retriever_windows
   url_launcher_windows

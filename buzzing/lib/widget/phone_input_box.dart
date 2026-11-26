@@ -8,7 +8,7 @@ enum InputWay { phone, email }
 
 class PhoneInputBox extends StatelessWidget {
   const PhoneInputBox({
-    Key? key,
+    super.key,
     required this.controller,
     required this.labelStyle,
     required this.textStyle,
@@ -20,7 +20,7 @@ class PhoneInputBox extends StatelessWidget {
     this.showClearBtn = false,
     this.inputWay = InputWay.phone,
     this.onAreaCode,
-  }) : super(key: key);
+  });
   final TextStyle labelStyle;
   final TextStyle textStyle;
   final TextStyle hintStyle;
@@ -48,7 +48,7 @@ class PhoneInputBox extends StatelessWidget {
             style: labelStyle,
           ),
           SizedBox(height: 10.h),
-          Container(
+          SizedBox(
             height: 28.h,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -101,7 +101,7 @@ class PhoneInputBox extends StatelessWidget {
                 width: 1.w,
                 height: 16.h,
                 decoration: BoxDecoration(
-                    color: Color(0xFFD8D8D8).withOpacity(0.4),
+                    color: Color(0xFFD8D8D8).withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(0.5))),
             SizedBox(width: 19.w),
           ],
@@ -115,8 +115,7 @@ class PhoneInputBox extends StatelessWidget {
           controller.clear();
         },
         behavior: HitTestBehavior.translucent,
-        child: Container(
-            child: Image.asset(ImageRes.ic_clearInput,
-                color: clearBtnColor, width: 14.w, height: 14.w)),
+        child: Image.asset(ImageRes.ic_clearInput,
+            color: clearBtnColor, width: 14.w, height: 14.w),
       ));
 }

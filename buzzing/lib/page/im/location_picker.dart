@@ -86,7 +86,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 )
               : ListView.separated(
                   itemCount: _results.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: cs.outlineVariant),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: cs.outlineVariant),
                   itemBuilder: (ctx, i) {
                     final item = _results[i];
                     final name = item['display_name']?.toString() ?? '';

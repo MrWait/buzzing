@@ -18,7 +18,7 @@ class ScheduleCreator extends ConsumerStatefulWidget {
   final Calendar? selectedCalendar;
   final Schedule? editSchedule;
 
-  const ScheduleCreator({this.startTime, this.selectedCalendar, this.editSchedule});
+  const ScheduleCreator({super.key, this.startTime, this.selectedCalendar, this.editSchedule});
 
   @override
   _ScheduleCreatorState createState() => _ScheduleCreatorState();
@@ -112,12 +112,14 @@ class _ScheduleCreatorState extends ConsumerState<ScheduleCreator> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(isEditing ? t.editSchedule : t.createSchedule),
-      content: Container(
+      content: SizedBox(
         width: 0.5.sw,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             // Calendar picker
             DropdownButtonFormField<Int64>(
+              // 受控用法：改成 initialValue 后外部重建时下拉框不再跟随，需配合 FormFieldState 才能安全迁移
+              // ignore: deprecated_member_use
               value: selectedCalendarId,
               decoration: InputDecoration(labelText: t.scheduleCalendar, isDense: true),
               items: calendars.map((c) => DropdownMenuItem(
@@ -211,6 +213,8 @@ class _ScheduleCreatorState extends ConsumerState<ScheduleCreator> {
 
   Widget _slotDropdown(String label, int value, ValueChanged<int?> onChanged) {
     return DropdownButtonFormField<int>(
+      // 同上：该下拉框随父级重建更新，保持受控
+      // ignore: deprecated_member_use
       value: value,
       isExpanded: true,
       decoration: InputDecoration(labelText: label, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
@@ -274,7 +278,11 @@ class _ScheduleCreatorState extends ConsumerState<ScheduleCreator> {
           Wrap(spacing: 4, children: [t.weekdayMon, t.weekdayTue, t.weekdayWed, t.weekdayThu, t.weekdayFri, t.weekdaySat, t.weekdaySun].asMap().entries.map((e) => FilterChip(
             label: Text(e.value, style: const TextStyle(fontSize: 11)),
             selected: weekDays.contains(e.key),
-            onSelected: (sel) => setState(() { if (sel) weekDays.add(e.key); else weekDays.remove(e.key); }),
+            onSelected: (sel) => setState(() { if (sel) {
+              weekDays.add(e.key);
+            } else {
+              weekDays.remove(e.key);
+            } }),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,
           )).toList()),
@@ -324,7 +332,11 @@ class _ScheduleCreatorState extends ConsumerState<ScheduleCreator> {
     return FilterChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
       selected: sel,
-      onSelected: (v) => setState(() { if (v) reminderMinutes.add(minutes); else reminderMinutes.remove(minutes); }),
+      onSelected: (v) => setState(() { if (v) {
+        reminderMinutes.add(minutes);
+      } else {
+        reminderMinutes.remove(minutes);
+      } }),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.compact,
     );

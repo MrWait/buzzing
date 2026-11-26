@@ -1,14 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
-import 'package:buzzing/models/idl/command.pb.dart';
-import 'package:buzzing/models/idl/feed.pb.dart';
 import 'package:buzzing/models/idl/entity.pb.dart';
-import 'package:buzzing/models/idl/sdk.pb.dart';
-import 'package:buzzing/models/idl/message.pb.dart';
-import 'package:buzzing/models/idl/user.pb.dart';
 import 'package:buzzing/widget/message.dart';
 import 'package:buzzing/utils/logger_util.dart';
 
@@ -108,9 +102,9 @@ class Union {
   void setConfig(UnionConfig newConfig) {
     config = newConfig;
     server = config.gateway;
-    L.d("Union setConfig, newConfig: ${newConfig}");
+    L.d("Union setConfig, newConfig: $newConfig");
     if (!server.startsWith("http")) {
-      server = "http://" + server;
+      server = "http://$server";
     }
     port = config.gatewayPort;
   }
@@ -118,9 +112,9 @@ class Union {
   String apiUrl() {
     var url = server;
     if (port != 80) {
-      url += ":" + port.toString();
+      url += ":$port";
     }
-    L.d("current server: ${server}, url: ${url}");
+    L.d("current server: $server, url: $url");
     return url;
   }
 
@@ -213,22 +207,22 @@ class UpgradeInfoV2 {
   }
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = new Map<String, dynamic>();
-    data['buildBuildVersion'] = this.buildBuildVersion;
-    data['forceUpdateVersion'] = this.forceUpdateVersion;
-    data['forceUpdateVersionNo'] = this.forceUpdateVersionNo;
-    data['needForceUpdate'] = this.needForceUpdate;
-    data['downloadURL'] = this.downloadURL;
-    data['buildHaveNewVersion'] = this.buildHaveNewVersion;
-    data['buildVersionNo'] = this.buildVersionNo;
-    data['buildVersion'] = this.buildVersion;
-    data['buildUpdateDescription'] = this.buildUpdateDescription;
-    data['appKey'] = this.appKey;
-    data['buildKey'] = this.buildKey;
-    data['buildName'] = this.buildName;
-    data['buildIcon'] = this.buildIcon;
-    data['buildFileKey'] = this.buildFileKey;
-    data['buildFileSize'] = this.buildFileSize;
+    final Map<String, dynamic> data = Map<String, dynamic>();
+    data['buildBuildVersion'] = buildBuildVersion;
+    data['forceUpdateVersion'] = forceUpdateVersion;
+    data['forceUpdateVersionNo'] = forceUpdateVersionNo;
+    data['needForceUpdate'] = needForceUpdate;
+    data['downloadURL'] = downloadURL;
+    data['buildHaveNewVersion'] = buildHaveNewVersion;
+    data['buildVersionNo'] = buildVersionNo;
+    data['buildVersion'] = buildVersion;
+    data['buildUpdateDescription'] = buildUpdateDescription;
+    data['appKey'] = appKey;
+    data['buildKey'] = buildKey;
+    data['buildName'] = buildName;
+    data['buildIcon'] = buildIcon;
+    data['buildFileKey'] = buildFileKey;
+    data['buildFileSize'] = buildFileSize;
     return data;
   }
 }
@@ -263,7 +257,7 @@ class Model {
   static Widget feed(Int64 id, Entity entity, Function onTap) {
     var feed = entity.feeds[id];
     if (feed == null) {
-      L.w("feed not exists in entity: ${id}");
+      L.w("feed not exists in entity: $id");
       return Container();
     }
     return Container();

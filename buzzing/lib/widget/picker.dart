@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fixnum/fixnum.dart';
 
 class ImChatCreater extends ConsumerStatefulWidget {
+  const ImChatCreater({super.key});
+
   @override
   ConsumerState<ImChatCreater> createState() => _ImChatCreaterState();
 }

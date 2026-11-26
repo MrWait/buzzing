@@ -10,7 +10,7 @@ class ForwardPickerDialog extends StatefulWidget {
   final List<Int64> initialMessageIds;
   final Int64 sourceChatId;
 
-  const ForwardPickerDialog({
+  const ForwardPickerDialog({super.key,
     required this.im,
     required this.initialMessageIds,
     required this.sourceChatId,
@@ -78,7 +78,7 @@ class _ForwardPickerDialogState extends State<ForwardPickerDialog> {
                   ? Center(child: Text('未选择消息', style: tt.bodySmall))
                   : ListView.separated(
                       itemCount: _selectedIds.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (_, i) {
                         final msg = im.entity.messages[_selectedIds[i]];
                         if (msg == null) return const SizedBox.shrink();
@@ -119,7 +119,7 @@ class _ForwardPickerDialogState extends State<ForwardPickerDialog> {
                   ? Center(child: Text('无可用会话', style: tt.bodySmall))
                   : ListView.separated(
                       itemCount: _chatList.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (_, i) {
                         final chat = _chatList[i];
                         final isSelected = chat.id == _selectedChatId;
@@ -194,7 +194,7 @@ class _ForwardPickerDialogState extends State<ForwardPickerDialog> {
   }
 
   Future<void> _doForward(BuildContext context, ImController im) async {
-    L.d("forward messages: ${_selectedIds} to chat ${_selectedChatId}, type=${_forwardType}");
+    L.d("forward messages: $_selectedIds to chat $_selectedChatId, type=$_forwardType");
     Navigator.pop(context);
     im.forwardMessage(
       _selectedChatId!,

@@ -1,0 +1,73 @@
+group 'com.mr.flutter.plugin.filepicker'
+version '1.0-SNAPSHOT'
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// fork 说明（buzzing 本地维护，只改构建兼容性，Dart 与原生源码未改动）
+//
+// 上游 11.0.3 用「AGP 主版本 >= 9」推断 "AGP 9 = 启用内置 Kotlin"，因此在 AGP 9
+// 下不再 apply KGP。但内置 Kotlin 可以被 android.builtInKotlin=false 关掉
+// （Flutter 3.50 的工程迁移器默认就这么写）。一旦关掉，Kotlin 源码既没有被内置
+// Kotlin 编译、也没有 KGP 参与，FilePickerPlugin 类不会产出，宿主工程会在
+// compileDebugJavaWithJavac 阶段报「找不到符号 FilePickerPlugin」。
+//
+// 这里改成判断「内置 Kotlin 是否真的生效」，而不是只看 AGP 版本。
+// 同时去掉上游 buildscript 里钉死的 AGP 8.5.1 / KGP 1.8.22：KGP 1.8.x 不兼容
+// Gradle 9，且会把本子项目隔离到独立 classloader，拿不到根工程声明的 KGP 版本。
+// ---------------------------------------------------------------------------
+def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
+def builtInKotlinProperty = project.findProperty('android.builtInKotlin')
+def builtInKotlinEnabled = agpMajor >= 9 && !"${builtInKotlinProperty}".equalsIgnoreCase('false')
+
+apply plugin: 'com.android.library'
+if (!builtInKotlinEnabled) {
+    apply plugin: 'org.jetbrains.kotlin.android'
+}
+
+android {
+    compileSdk flutter.compileSdkVersion
+
+    defaultConfig {
+        minSdk 21
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    dependencies {
+        implementation 'androidx.core:core:1.15.0'
+        implementation 'androidx.annotation:annotation:1.9.1'
+        implementation "androidx.lifecycle:lifecycle-runtime:2.8.7"
+    }
+
+    if (project.android.hasProperty("namespace")) {
+        namespace 'com.mr.flutter.plugin.filepicker'
+    }
+}
+
+if (!builtInKotlinEnabled) {
+    // KGP 2.4 只认顶层 kotlin { compilerOptions }，android.kotlinOptions 已被移除
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.15.0'
+}

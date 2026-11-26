@@ -330,7 +330,7 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
                       )
                     : null,
                 filled: true,
-                fillColor: cs.surfaceVariant.withOpacity(0.5),
+                fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
@@ -385,8 +385,10 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
     if (_messages.isNotEmpty &&
         (_tab == SearchTab.all || _tab == SearchTab.messages)) {
       sections.add(_buildSectionHeader(t.searchMessages, _messageTotal));
-      for (final r in _messages.take(5)) sections.add(_buildMessageResult(r));
-      if (_messages.length > 5)
+      for (final r in _messages.take(5)) {
+        sections.add(_buildMessageResult(r));
+      }
+      if (_messages.length > 5) {
         sections.add(Padding(
           padding: const EdgeInsets.only(left: 16),
           child: TextButton(
@@ -397,12 +399,15 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
               child: Text(
                   t.searchResultCount.replaceFirst('{count}', _messageTotal.toString()))),
         ));
+      }
     }
 
     if (_chats.isNotEmpty && (_tab == SearchTab.all || _tab == SearchTab.chats)) {
       sections.add(_buildSectionHeader(t.searchChats, _chatTotal));
-      for (final r in _chats.take(5)) sections.add(_buildChatResult(r));
-      if (_chats.length > 5)
+      for (final r in _chats.take(5)) {
+        sections.add(_buildChatResult(r));
+      }
+      if (_chats.length > 5) {
         sections.add(Padding(
           padding: const EdgeInsets.only(left: 16),
           child: TextButton(
@@ -413,12 +418,15 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
               child: Text(
                   t.searchResultCount.replaceFirst('{count}', _chatTotal.toString()))),
         ));
+      }
     }
 
     if (_users.isNotEmpty && (_tab == SearchTab.all || _tab == SearchTab.users)) {
       sections.add(_buildSectionHeader(t.searchUsers, _userTotal));
-      for (final r in _users.take(5)) sections.add(_buildUserResult(r));
-      if (_users.length > 5)
+      for (final r in _users.take(5)) {
+        sections.add(_buildUserResult(r));
+      }
+      if (_users.length > 5) {
         sections.add(Padding(
           padding: const EdgeInsets.only(left: 16),
           child: TextButton(
@@ -429,12 +437,15 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
               child: Text(
                   t.searchResultCount.replaceFirst('{count}', _userTotal.toString()))),
         ));
+      }
     }
 
     if (_files.isNotEmpty && (_tab == SearchTab.all || _tab == SearchTab.files)) {
       sections.add(_buildSectionHeader(t.searchFiles, _fileTotal));
-      for (final r in _files.take(5)) sections.add(_buildFileResult(r));
-      if (_files.length > 5)
+      for (final r in _files.take(5)) {
+        sections.add(_buildFileResult(r));
+      }
+      if (_files.length > 5) {
         sections.add(Padding(
           padding: const EdgeInsets.only(left: 16),
           child: TextButton(
@@ -445,6 +456,7 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
               child: Text(
                   t.searchResultCount.replaceFirst('{count}', _fileTotal.toString()))),
         ));
+      }
     }
 
     return ListView(children: sections);
@@ -510,6 +522,8 @@ class SearchPanelState extends ConsumerState<SearchPanel> {
 
 /// 独立搜索页：桌面端带 NaviBar/HeaderBar 的完整页面布局。
 class SearchPage extends ConsumerWidget {
+  const SearchPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bt = Theme.of(context).extension<BuzzingTheme>()!;
@@ -525,7 +539,7 @@ class SearchPage extends ConsumerWidget {
                   Expanded(
                     child: Column(
                       children: [
-                        Container(child: HeaderBarWindows()),
+                        HeaderBarWindows(),
                         Expanded(
                           child: SearchPanel(
                             onCancel: () => Navigator.of(context).pop(),

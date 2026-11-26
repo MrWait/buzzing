@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:buzzing/utils/logger_util.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_macos_permissions/flutter_macos_permissions.dart';
+import 'package:macos_permissions/macos_permissions.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
@@ -43,9 +43,8 @@ class SignalingConfig {
 }
 
 class Signaling {
-  Signaling(this.context, {required String uid, required String token})
-      : uid = uid,
-        config = SignalingConfig(token: token);
+  Signaling(this.context, {required this.uid, required String token})
+      : config = SignalingConfig(token: token);
 
   final JsonEncoder encoder = JsonEncoder();
   final JsonDecoder decoder = JsonDecoder();
@@ -736,8 +735,8 @@ class Signaling {
 
   Future<MediaStream> _createCameraStream() async {
     // macOS 需先分别申请摄像头和麦克风权限，否则 getUserMedia 会因任一权限缺失抛 NotAllowedError
-    final camOk = await FlutterMacosPermissions.requestCamera();
-    final micOk = await FlutterMacosPermissions.requestMicrophone();
+    final camOk = await MacosPermissions.requestCamera();
+    final micOk = await MacosPermissions.requestMicrophone();
     L.d('macos permission: camera=$camOk, microphone=$micOk');
     var devices = await rtc.navigator.mediaDevices.enumerateDevices();
     for (var d in devices) {

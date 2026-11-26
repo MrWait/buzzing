@@ -5,7 +5,7 @@ class ColorPickerDialog extends StatelessWidget {
   final int currentColor;
   final Function(int) onSelected;
 
-  const ColorPickerDialog({
+  const ColorPickerDialog({super.key,
     required this.currentColor,
     required this.onSelected,
   });
