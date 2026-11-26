@@ -1,6 +1,7 @@
 pub mod acp;
 pub mod config;
 pub mod error;
+pub mod event;
 pub mod local_proto;
 pub mod m0;
 pub mod runtime;

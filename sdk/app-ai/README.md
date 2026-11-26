@@ -9,6 +9,13 @@ cd sdk
 cargo run -p app-ai --bin m0-spike
 ```
 
+官方 ACP SDK spike（M1-05）：
+
+```bash
+cargo run -p app-ai --bin acp-sdk-spike -- --bin /path/to/opencode --home /tmp/ai-sdk-spike
+cargo run -p app-ai --bin acp-sdk-spike -- --edit --cwd /tmp/fixture
+```
+
 默认运行全部场景；指定场景：
 
 ```bash

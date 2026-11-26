@@ -7,7 +7,12 @@ edition = "2021"
 name = "m0-spike"
 path = "src/bin/m0_spike.rs"
 
+[[bin]]
+name = "acp-sdk-spike"
+path = "src/bin/acp_sdk_spike.rs"
+
 [dependencies]
+agent-client-protocol = { version = "5.6.1", features = ["process"] }
 anyhow = { workspace = true }
 base-db = { workspace = true }
 prost = { workspace = true }
