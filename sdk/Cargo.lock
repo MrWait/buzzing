@@ -115,8 +115,10 @@ name = "app-ai"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base-db",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
