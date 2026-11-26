@@ -38,6 +38,27 @@ def logw(msg):
 def install_plugin():
     pass
 
+def resolve_protoc():
+    """优先使用仓库内 vendored protoc（tool/protoc），不可用时回退到 PATH 中的 protoc。
+
+    目的：protoc 版本由仓库固定（见 tool/protoc/protoc.sh），不依赖本机
+    brew/apt 安装的 protobuf，避免其它项目升级 protobuf 时把这里搞挂。
+    """
+    env_protoc = os.environ.get("PROTOC")
+    if env_protoc and os.path.exists(env_protoc):
+        return env_protoc
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("protoc", "protoc.exe"):
+        candidate = os.path.join(repo_root, "tool", "protoc", "bin", name)
+        if os.path.exists(candidate):
+            return candidate
+    return "protoc"
+
+
+PROTOC = resolve_protoc()
+
+
 def protoc_plugin():
     plugin = ''
     if sys.platform == 'win32':
@@ -45,7 +66,7 @@ def protoc_plugin():
     return plugin
 
 def gen_command_rust(src, out, plugin):
-    cmd = (f"protoc "
+    cmd = (f"{shlex.quote(PROTOC)} "
            f"--plugin=protoc-gen-rust='{plugin}'"
            f" --rust_opt='expose_fields=true serde_derive=true serde_derive_cfg=target_arch=\"wasm32\" serde_attr_camelcase=true serde_enum_repr_i32=true'"
            f" --rust_out='{out}'  '{src}'"
@@ -54,7 +75,7 @@ def gen_command_rust(src, out, plugin):
     return cmd
 
 def gen_command_dart(src, out, plugin):
-    cmd = (f"protoc "
+    cmd = (f"{shlex.quote(PROTOC)} "
            f"--proto_path=. "
            f" --dart_out='{out}' '{src}' "
            )
@@ -63,7 +84,7 @@ def gen_command_dart(src, out, plugin):
 def gen_command_go(src, out, plugin):
     logi(src)
     logi(out)
-    cmd = (f"protoc "
+    cmd = (f"{shlex.quote(PROTOC)} "
            f"--proto_path=. "
            f"--go_opt=paths=source_relative "
            f" --go_out='{out}' '{src}' "
@@ -71,7 +92,7 @@ def gen_command_go(src, out, plugin):
     return cmd
 
 def gen_command_python(src, out, plugin):
-    cmd = (f"protoc "
+    cmd = (f"{shlex.quote(PROTOC)} "
            f"--proto_path=. "
            f" --python_out='{out}' '{src}' "
            )

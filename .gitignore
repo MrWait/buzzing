@@ -11,3 +11,13 @@ cargo.log
 local/
 .xmake/
 docs/
+
+# vendored protoc：脚本按需下载的二进制缓存，不入库（见 tool/protoc/protoc.sh help）
+tool/protoc/cache/
+tool/protoc/bin/
+
+# Flutter 构建产物 / 本地 fork 缓存
+buzzing/android/build/
+buzzing/packages/*/build/
+buzzing/packages/*/.dart_tool/
+buzzing/packages/*/pubspec.lock
