@@ -105,6 +105,18 @@ impl AiStore {
         Ok(rows)
     }
 
+    pub fn workspace_id_for_path(&self, path: &str) -> AiResult<Option<i64>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let mut stmt = conn
+            .prepare("SELECT id FROM ai_workspace WHERE path = ?1")
+            .map_err(storage)?;
+        let mut rows = stmt.query(params![path]).map_err(storage)?;
+        match rows.next().map_err(storage)? {
+            Some(row) => Ok(Some(row.get(0).map_err(storage)?)),
+            None => Ok(None),
+        }
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) -> AiResult<()> {
         let conn = self.conn.inner().map_err(storage)?;
         conn.execute(
@@ -184,6 +196,68 @@ impl AiStore {
             .collect::<Result<Vec<_>, _>>()
             .map_err(storage)?;
         Ok(rows)
+    }
+
+    pub fn get_session_index(&self, id: &str) -> AiResult<Option<SessionIndexRow>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, workspace_id, title, status, model, mode, pinned, last_message_at, updated_at
+                 FROM ai_session_index WHERE id = ?1",
+            )
+            .map_err(storage)?;
+        let mut rows = stmt.query(params![id]).map_err(storage)?;
+        match rows.next().map_err(storage)? {
+            Some(row) => Ok(Some(SessionIndexRow {
+                id: row.get(0).map_err(storage)?,
+                workspace_id: row.get(1).map_err(storage)?,
+                title: row.get(2).map_err(storage)?,
+                status: row.get(3).map_err(storage)?,
+                model: row.get(4).map_err(storage)?,
+                mode: row.get(5).map_err(storage)?,
+                pinned: row.get::<_, i64>(6).map_err(storage)? != 0,
+                last_message_at: row.get(7).map_err(storage)?,
+                updated_at: row.get(8).map_err(storage)?,
+            })),
+            None => Ok(None),
+        }
+    }
+
+    pub fn rename_session_index(&self, id: &str, title: &str) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_session_index SET title = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, title, now_ms()],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn update_session_status(&self, id: &str, status: &str) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_session_index SET status = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, status, now_ms()],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn touch_session(&self, id: &str) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_session_index SET last_message_at = ?2, updated_at = ?2 WHERE id = ?1",
+            params![id, now_ms()],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn delete_session_index(&self, id: &str) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute("DELETE FROM ai_session_index WHERE id = ?1", params![id])
+            .map_err(storage)?;
+        Ok(())
     }
 
     pub fn record_approval(

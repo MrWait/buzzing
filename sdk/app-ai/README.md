@@ -43,6 +43,6 @@ cargo run -p app-ai --bin m0-spike -- --scenario chat --scenario permission
 ## 说明
 
 - 使用独立 `XDG_*` / `OPENCODE_DB`，不连接用户已运行的 opencode service。
-- 默认使用 `opencode/*-free` 模型，不需要账号；BYOK keychain 在 M1 接入。
+- 默认使用 `opencode/*-free` 模型，不需要账号；BYOK keychain 已接入 `keyring`（provider config/env 注入待做）。
 - 客户端 capability 中 `fs=false`、`terminal=false`；opencode 自己执行 shell，工具输出通过 `tool_call` 上报。
 - 仅验证 macOS arm64；三端打包、签名、公证与版本分发在 M0/M1 继续。
