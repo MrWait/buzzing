@@ -33,6 +33,9 @@ pub struct RuntimeConfig {
     pub enable_client_fs: bool,
     pub enable_client_terminal: bool,
     pub enable_elicitation: bool,
+    /// Extra child-process environment (e.g. BYOK provider keys). Never log
+    /// values from this field.
+    pub extra_env: Vec<(String, String)>,
 }
 
 impl RuntimeConfig {
@@ -45,6 +48,7 @@ impl RuntimeConfig {
             enable_client_fs: false,
             enable_client_terminal: false,
             enable_elicitation: true,
+            extra_env: Vec::new(),
         }
     }
 }
@@ -96,6 +100,9 @@ impl AcpClient {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        for (key, value) in &cfg.extra_env {
+            cmd.env(key, value);
+        }
 
         let mut child = cmd
             .spawn()

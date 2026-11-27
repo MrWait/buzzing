@@ -1,9 +1,15 @@
+use serde::Serialize;
 use serde_json::Value;
 
 /// UI-facing ACP events. Keep this layer independent from the transport so the
 /// Flutter SDK does not depend on raw `session/update` JSON.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum AcpEvent {
+    UserMessageChunk {
+        session_id: String,
+        message_id: Option<String>,
+        text: String,
+    },
     AgentMessageChunk {
         session_id: String,
         message_id: Option<String>,
@@ -61,7 +67,7 @@ pub enum AcpEvent {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ToolCall {
     pub id: String,
     pub title: String,
@@ -73,7 +79,7 @@ pub struct ToolCall {
     pub content: Value,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ToolCallUpdate {
     pub id: String,
     pub title: Option<String>,
@@ -86,14 +92,14 @@ pub struct ToolCallUpdate {
     pub content: Value,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlanEntry {
     pub content: String,
     pub priority: Option<String>,
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Cost {
     pub amount: f64,
     pub currency: String,
@@ -147,6 +153,14 @@ fn map_update(value: &Value) -> Option<AcpEvent> {
     let kind = update.get("sessionUpdate")?.as_str()?;
 
     match kind {
+        "user_message_chunk" => Some(AcpEvent::UserMessageChunk {
+            session_id,
+            message_id: update
+                .get("messageId")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            text: content_text(update),
+        }),
         "agent_message_chunk" => Some(AcpEvent::AgentMessageChunk {
             session_id,
             message_id: update
@@ -308,6 +322,30 @@ mod tests {
                 session_id: "ses_1".into(),
                 message_id: Some("msg_1".into()),
                 text: "hello".into()
+            }
+        );
+    }
+
+    #[test]
+    fn maps_user_message_chunk() {
+        let event = EventMapper::map(&json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "ses_1",
+                "update": {
+                    "sessionUpdate": "user_message_chunk",
+                    "content": { "type": "text", "text": "hi" }
+                }
+            }
+        }))
+        .unwrap();
+        assert_eq!(
+            event,
+            AcpEvent::UserMessageChunk {
+                session_id: "ses_1".into(),
+                message_id: None,
+                text: "hi".into()
             }
         );
     }

@@ -63,13 +63,20 @@ impl RuntimeSupervisor {
 
     /// Start the runtime if it is not already running.
     pub async fn start(&mut self) -> AiResult<()> {
+        self.start_with_env(Vec::new()).await
+    }
+
+    /// Start with extra child-process environment (e.g. BYOK keys).
+    /// Values are injected into the child only; they are never logged.
+    pub async fn start_with_env(&mut self, extra_env: Vec<(String, String)>) -> AiResult<()> {
         if self.client.is_some() {
             return Ok(());
         }
         self.status = RuntimeStatus::Starting;
         write_default_config(&self.paths)?;
 
-        let cfg = RuntimeConfig::new(&self.bin, &self.paths.root);
+        let mut cfg = RuntimeConfig::new(&self.bin, &self.paths.root);
+        cfg.extra_env = extra_env;
         let client =
             AcpClient::spawn(&cfg).map_err(|e| AiError::RuntimeUnavailable(e.to_string()))?;
         let capabilities = client

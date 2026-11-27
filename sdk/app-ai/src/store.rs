@@ -260,6 +260,37 @@ impl AiStore {
         Ok(())
     }
 
+    pub fn search_sessions(&self, query: &str, limit: i64) -> AiResult<Vec<SessionIndexRow>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let pattern = format!("%{query}%");
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, workspace_id, title, status, model, mode, pinned, last_message_at, updated_at
+                 FROM ai_session_index
+                 WHERE title LIKE ?1 OR id LIKE ?1
+                 ORDER BY updated_at DESC LIMIT ?2",
+            )
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map(params![pattern, limit], |row| {
+                Ok(SessionIndexRow {
+                    id: row.get(0)?,
+                    workspace_id: row.get(1)?,
+                    title: row.get(2)?,
+                    status: row.get(3)?,
+                    model: row.get(4)?,
+                    mode: row.get(5)?,
+                    pinned: row.get::<_, i64>(6)? != 0,
+                    last_message_at: row.get(7)?,
+                    updated_at: row.get(8)?,
+                })
+            })
+            .map_err(storage)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(storage)?;
+        Ok(rows)
+    }
+
     pub fn record_approval(
         &self,
         session_id: &str,
@@ -426,6 +457,8 @@ mod tests {
         assert_eq!(sessions.len(), 1);
         assert_eq!(sessions[0].id, "ses_1");
         assert_eq!(sessions[0].pinned, false);
+        assert_eq!(store.search_sessions("hell", 10).unwrap().len(), 1);
+        assert_eq!(store.search_sessions("missing", 10).unwrap().len(), 0);
 
         store
             .record_approval("ses_1", "edit", "*", "allow_once", "project")

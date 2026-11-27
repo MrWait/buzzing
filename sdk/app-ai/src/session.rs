@@ -125,6 +125,15 @@ impl SessionManager {
         self.list(id)
     }
 
+    pub fn search(&self, query: &str, limit: i64) -> AiResult<Vec<SessionSummary>> {
+        Ok(self
+            .store
+            .search_sessions(query, limit)?
+            .into_iter()
+            .map(SessionSummary::from)
+            .collect())
+    }
+
     pub async fn load(
         &self,
         client: &AcpClient,
