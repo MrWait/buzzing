@@ -11,7 +11,7 @@ pub fn write_default_config(paths: &RuntimePaths) -> AiResult<()> {
     std::fs::create_dir_all(&skills_dir)
         .map_err(|e| AiError::Storage(format!("create skills dir: {e}")))?;
 
-    let config = json!({
+    let mut config = json!({
         "$schema": "https://opencode.ai/config.json",
         "update": "disable",
         "snapshots": true,
@@ -29,6 +29,16 @@ pub fn write_default_config(paths: &RuntimePaths) -> AiResult<()> {
             { "action": "shell", "resource": "sudo *", "effect": "deny" }
         ]
     });
+
+    // Preserve provider blocks written by the BYOK settings path; this file
+    // is regenerated on every runtime start.
+    if let Ok(existing) = std::fs::read_to_string(paths.opencode_config()) {
+        if let Ok(existing) = serde_json::from_str::<serde_json::Value>(&existing) {
+            if let Some(providers) = existing.get("provider") {
+                config["provider"] = providers.clone();
+            }
+        }
+    }
 
     let text = serde_json::to_vec_pretty(&config)
         .map_err(|e| AiError::Internal(format!("serialize opencode config: {e}")))?;
@@ -53,5 +63,27 @@ mod tests {
         assert_eq!(value["snapshots"], true);
         assert!(value["permissions"].as_array().unwrap().len() >= 5);
         assert!(paths.config_dir.join("opencode/skills").is_dir());
+    }
+
+    #[test]
+    fn rewrite_preserves_provider_blocks() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        write_default_config(&paths).unwrap();
+        let mut value: Value =
+            serde_json::from_str(&std::fs::read_to_string(paths.opencode_config()).unwrap())
+                .unwrap();
+        value["provider"] = serde_json::json!({ "company": { "npm": "@ai-sdk/openai" } });
+        std::fs::write(
+            paths.opencode_config(),
+            serde_json::to_vec_pretty(&value).unwrap(),
+        )
+        .unwrap();
+
+        write_default_config(&paths).unwrap();
+        let text = std::fs::read_to_string(paths.opencode_config()).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["provider"]["company"]["npm"], "@ai-sdk/openai");
+        assert_eq!(value["update"], "disable");
     }
 }

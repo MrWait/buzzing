@@ -33,12 +33,26 @@ class AiChatPage extends ConsumerStatefulWidget {
 
 enum _MessageKind { user, assistant, tool, plan }
 
+class _ToolDiff {
+  _ToolDiff(this.path, this.oldText, this.newText);
+
+  final String path;
+  final String oldText;
+  final String newText;
+}
+
 class _ChatMessage {
-  _ChatMessage(this.text, {required this.kind, this.detail = ''});
+  _ChatMessage(
+    this.text, {
+    required this.kind,
+    this.detail = '',
+    this.diffs = const [],
+  });
 
   final String text;
   final _MessageKind kind;
   final String detail;
+  final List<_ToolDiff> diffs;
 
   bool get user => kind == _MessageKind.user;
   bool get tool => kind == _MessageKind.tool;
@@ -68,6 +82,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     super.initState();
     _ai = ref.read(aiServiceProvider);
     _events = _ai.events.listen(_onEvent);
+    // Replay loaded history before live events so reopening a session is not
+    // blank. The subscription above closes the gap with the live stream.
+    for (final event in _ai.bufferedEvents(widget.sessionId)) {
+      _onEvent(event);
+    }
+    _streamingIndex = null;
+    _streamingText = '';
     _loadConfig();
   }
 
@@ -129,6 +150,22 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     if (event.sessionId.isNotEmpty && event.sessionId != widget.sessionId) {
       return;
     }
+    if (event.eventType == 'user_message_chunk') {
+      final text = _payloadChunkText(event.payloadJson, 'UserMessageChunk');
+      if (text == null || text.isEmpty) return;
+      setState(() {
+        final last = _messages.isEmpty ? null : _messages.last;
+        if (last != null && last.kind == _MessageKind.user && !_busy) {
+          _messages[_messages.length - 1] = _ChatMessage(
+            last.text + text,
+            kind: _MessageKind.user,
+          );
+        } else {
+          _messages.add(_ChatMessage(text, kind: _MessageKind.user));
+        }
+      });
+      return;
+    }
     if (event.eventType == 'agent_message_chunk') {
       final text = _payloadText(event.payloadJson);
       if (text == null || text.isEmpty) return;
@@ -159,6 +196,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
               tool.title,
               kind: _MessageKind.tool,
               detail: tool.detail,
+              diffs: tool.diffs,
             ),
           ),
         );
@@ -227,11 +265,14 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     }
   }
 
-  String? _payloadText(String payload) {
+  String? _payloadText(String payload) =>
+      _payloadChunkText(payload, 'AgentMessageChunk');
+
+  String? _payloadChunkText(String payload, String key) {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is! Map) return null;
-      final chunk = decoded['AgentMessageChunk'];
+      final chunk = decoded[key];
       if (chunk is Map) return chunk['text'] as String?;
       return null;
     } catch (_) {
@@ -271,7 +312,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (_) {}
   }
 
-  ({String title, String detail})? _payloadTool(String payload) {
+  ({String title, String detail, List<_ToolDiff> diffs})? _payloadTool(
+    String payload,
+  ) {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is! Map) return null;
@@ -281,7 +324,22 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       final title = call['title'] ?? call['kind'] ?? call['id'] ?? t.aiTool;
       final status = call['status'] ?? '';
       final detail = const JsonEncoder.withIndent('  ').convert(call);
-      return (title: '$title · $status', detail: detail);
+      final diffs = <_ToolDiff>[];
+      final content = call['content'];
+      if (content is List) {
+        for (final item in content) {
+          if (item is Map && item['type'] == 'diff') {
+            diffs.add(
+              _ToolDiff(
+                item['path']?.toString() ?? '',
+                item['oldText']?.toString() ?? '',
+                item['newText']?.toString() ?? '',
+              ),
+            );
+          }
+        }
+      }
+      return (title: '$title · $status', detail: detail, diffs: diffs);
     } catch (_) {
       return null;
     }
@@ -572,16 +630,18 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SelectableText(
-                            message.detail,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 12,
+                        for (final diff in message.diffs) _DiffView(diff: diff),
+                        if (message.diffs.isEmpty)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SelectableText(
+                              message.detail,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   );
@@ -720,6 +780,70 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DiffView extends StatelessWidget {
+  const _DiffView({required this.diff});
+
+  final _ToolDiff diff;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final oldLines = diff.oldText.split('\n');
+    final newLines = diff.newText.split('\n');
+    final rows = <Widget>[
+      for (final line in oldLines.take(200))
+        _diffRow(context, '- $line', cs.errorContainer, cs.onErrorContainer),
+      for (final line in newLines.take(200))
+        _diffRow(
+          context,
+          '+ $line',
+          cs.primaryContainer,
+          cs.onPrimaryContainer,
+        ),
+    ];
+    return Card(
+      color: cs.surfaceContainer,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              diff.path,
+              style: Theme.of(context).textTheme.bodySmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            ...rows,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _diffRow(
+    BuildContext context,
+    String text,
+    Color background,
+    Color foreground,
+  ) {
+    return Container(
+      color: background,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      child: SelectableText(
+        text,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 12,
+          color: foreground,
+        ),
       ),
     );
   }

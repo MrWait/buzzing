@@ -18,7 +18,13 @@ class AiService {
         final bytes = data is Uint8List
             ? data
             : Uint8List.fromList(List<int>.from(data as List));
-        _events.add(AiLocalEvent.fromBuffer(bytes));
+        final event = AiLocalEvent.fromBuffer(bytes);
+        final history = _history.putIfAbsent(event.sessionId, () => []);
+        history.add(event);
+        if (history.length > 2000) {
+          history.removeRange(0, history.length - 2000);
+        }
+        _events.add(event);
       } catch (_) {
         // Ignore malformed push payloads; the request path still reports errors.
       }
@@ -27,9 +33,15 @@ class AiService {
 
   final SdkController sdk;
   final _events = StreamController<AiLocalEvent>.broadcast();
+  final _history = <String, List<AiLocalEvent>>{};
 
   /// Streaming ACP events pushed by AppAi (`Command.AI_LOCAL_EVENT`).
   Stream<AiLocalEvent> get events => _events.stream;
+
+  /// Events replayed by `session/load`, buffered so a newly opened chat can
+  /// render history before subscribing to the live stream.
+  List<AiLocalEvent> bufferedEvents(String sessionId) =>
+      List.unmodifiable(_history[sessionId] ?? const []);
 
   static const int _commandOffset = 2000;
 
@@ -138,6 +150,9 @@ class AiService {
   }
 
   Future<void> loadSession(String sessionId, String workspacePath) async {
+    // `session/load` replays the full history; drop the live buffer first so
+    // reopening a session does not duplicate messages.
+    _history.remove(sessionId);
     final request = SessionLoadRequest.create()
       ..sessionId = sessionId
       ..workspacePath = workspacePath;
