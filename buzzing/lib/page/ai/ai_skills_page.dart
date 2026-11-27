@@ -19,6 +19,7 @@ class AiSkillsPage extends ConsumerStatefulWidget {
 class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
   late final AiService _ai;
   List<SkillInfo> _skills = const [];
+  String _scope = 'workspace';
   bool _busy = false;
   String? _error;
 
@@ -35,7 +36,7 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
       _error = null;
     });
     try {
-      final skills = await _ai.skillList(widget.workspace);
+      final skills = await _ai.skillList(widget.workspace, scope: _scope);
       if (!mounted) return;
       setState(() => _skills = skills.skills);
     } catch (e) {
@@ -117,6 +118,7 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
                   name: name.text.trim(),
                   description: description.text.trim(),
                   content: content.text,
+                  scope: _scope,
                 );
                 // Editing keeps the previous enabled state.
                 if (!wasEnabled) {
@@ -124,6 +126,7 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
                     widget.workspace,
                     id.text.trim(),
                     false,
+                    scope: _scope,
                   );
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
@@ -156,6 +159,7 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
         widget.workspace,
         skill.id,
         enabled,
+        scope: _scope,
       );
       if (!mounted) return;
       setState(
@@ -172,7 +176,7 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
 
   Future<void> _delete(SkillInfo skill) async {
     try {
-      await _ai.skillRemove(widget.workspace, skill.id);
+      await _ai.skillRemove(widget.workspace, skill.id, scope: _scope);
       if (!mounted) return;
       setState(() => _skills = _skills.where((s) => s.id != skill.id).toList());
       ScaffoldMessenger.of(context)
@@ -211,7 +215,32 @@ class _AiSkillsPageState extends ConsumerState<AiSkillsPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(_error!, style: TextStyle(color: cs.error)),
             ),
-          Text(widget.workspace, style: Theme.of(context).textTheme.bodySmall),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(
+                value: 'workspace',
+                label: Text(t.aiSkillScopeWorkspace),
+                icon: const Icon(Icons.folder_outlined),
+              ),
+              ButtonSegment(
+                value: 'global',
+                label: Text(t.aiSkillScopeGlobal),
+                icon: const Icon(Icons.public),
+              ),
+            ],
+            selected: {_scope},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) {
+              setState(() => _scope = selection.first);
+              _refresh();
+            },
+          ),
+          const SizedBox(height: 8),
+          if (_scope == 'workspace')
+            Text(
+              widget.workspace,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           const SizedBox(height: 12),
           if (_skills.isEmpty)
             Padding(

@@ -268,11 +268,14 @@ message SkillList {
 
 message SkillListRequest {
   string workspace_path = 1;
+  /// "global" installs under the AI home; anything else is workspace-local.
+  string scope = 2;
 }
 
 message SkillRef {
   string workspace_path = 1;
   string id = 2;
+  string scope = 3;
 }
 
 message SkillAddRequest {
@@ -281,12 +284,14 @@ message SkillAddRequest {
   string name = 3;
   string description = 4;
   string content = 5;
+  string scope = 6;
 }
 
 message SkillSetEnabled {
   string workspace_path = 1;
   string id = 2;
   bool enabled = 3;
+  string scope = 4;
 }
 
 message HistorySearchRequest {

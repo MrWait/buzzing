@@ -827,5 +827,7 @@
   "aiNoMatches": "没有匹配的文件",
   "aiSearchTruncated": "结果已截断",
   "aiSearchModeName": "文件名",
-  "aiSearchModeContent": "内容"
+  "aiSearchModeContent": "内容",
+  "aiSkillScopeWorkspace": "工作区",
+  "aiSkillScopeGlobal": "全局"
 }

@@ -330,8 +330,13 @@ class AiService {
     await _invoke(AiLocalCmd.AI_LOCAL_SESSION_DELETE, request);
   }
 
-  Future<SkillList> skillList(String workspacePath) async {
-    final request = SkillListRequest.create()..workspacePath = workspacePath;
+  Future<SkillList> skillList(
+    String workspacePath, {
+    String scope = 'workspace',
+  }) async {
+    final request = SkillListRequest.create()
+      ..workspacePath = workspacePath
+      ..scope = scope;
     final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_LIST, request);
     return SkillList.fromBuffer(bytes);
   }
@@ -342,33 +347,42 @@ class AiService {
     required String name,
     required String description,
     required String content,
+    String scope = 'workspace',
   }) async {
     final request = SkillAddRequest.create()
       ..workspacePath = workspacePath
       ..id = id
       ..name = name
       ..description = description
-      ..content = content;
+      ..content = content
+      ..scope = scope;
     final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_ADD, request);
     return SkillInfo.fromBuffer(bytes);
   }
 
-  Future<void> skillRemove(String workspacePath, String id) async {
+  Future<void> skillRemove(
+    String workspacePath,
+    String id, {
+    String scope = 'workspace',
+  }) async {
     final request = SkillRef.create()
       ..workspacePath = workspacePath
-      ..id = id;
+      ..id = id
+      ..scope = scope;
     await _invoke(AiLocalCmd.AI_LOCAL_SKILL_REMOVE, request);
   }
 
   Future<SkillInfo> skillSetEnabled(
     String workspacePath,
     String id,
-    bool enabled,
-  ) async {
+    bool enabled, {
+    String scope = 'workspace',
+  }) async {
     final request = SkillSetEnabled.create()
       ..workspacePath = workspacePath
       ..id = id
-      ..enabled = enabled;
+      ..enabled = enabled
+      ..scope = scope;
     final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_ENABLE, request);
     return SkillInfo.fromBuffer(bytes);
   }

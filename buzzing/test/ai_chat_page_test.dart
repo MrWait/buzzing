@@ -3,6 +3,7 @@ import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
 import 'package:buzzing/page/ai/ai_file_browser.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
+import 'package:buzzing/page/ai/ai_skills_page.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:fixnum/fixnum.dart';
@@ -16,6 +17,7 @@ class _FakeAiService extends AiService {
   final prompts = <String>[];
   final reverts = <String>[];
   final skills = <SkillAddRequest>[];
+  final skillListScopes = <String>[];
 
   @override
   Future<ConfigResult> configGet(String sessionId) async {
@@ -36,7 +38,11 @@ class _FakeAiService extends AiService {
   }
 
   @override
-  Future<SkillList> skillList(String workspacePath) async {
+  Future<SkillList> skillList(
+    String workspacePath, {
+    String scope = 'workspace',
+  }) async {
+    skillListScopes.add(scope);
     return SkillList.create();
   }
 
@@ -47,6 +53,7 @@ class _FakeAiService extends AiService {
     required String name,
     required String description,
     required String content,
+    String scope = 'workspace',
   }) async {
     skills.add(
       SkillAddRequest.create()
@@ -264,6 +271,24 @@ void main() {
     expect(fake.skills, hasLength(1));
     expect(fake.skills.first.id, isNotEmpty);
     expect(fake.skills.first.workspacePath, '/tmp/workspace');
+  });
+
+  testWidgets('skills page switches workspace/global scope', (tester) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(
+          home: AiSkillsPage(workspace: '/tmp/workspace'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(fake.skillListScopes, ['workspace']);
+
+    await tester.tap(find.text(t.aiSkillScopeGlobal));
+    await tester.pumpAndSettle();
+    expect(fake.skillListScopes, ['workspace', 'global']);
   });
 
   testWidgets('file browser navigates folders', (tester) async {

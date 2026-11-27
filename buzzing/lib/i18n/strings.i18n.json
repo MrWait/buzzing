@@ -827,5 +827,7 @@
   "aiNoMatches": "No matching files",
   "aiSearchTruncated": "Results truncated",
   "aiSearchModeName": "Name",
-  "aiSearchModeContent": "Content"
+  "aiSearchModeContent": "Content",
+  "aiSkillScopeWorkspace": "Workspace",
+  "aiSkillScopeGlobal": "Global"
 }

@@ -2,19 +2,18 @@ use crate::error::{AiError, AiResult};
 use proto::idl::ai_local as pb;
 use std::path::{Path, PathBuf};
 
-/// Workspace-local skills live where opencode discovers them:
-/// `<workspace>/.opencode/skills/<id>/SKILL.md`.
-const SKILLS_SUBDIR: &str = ".opencode/skills";
+/// Skills live where opencode discovers them:
+/// - workspace: `<workspace>/.opencode/skills/<id>/SKILL.md`
+/// - global: `<AI_HOME>/config/opencode/skills/<id>/SKILL.md`
+pub const SKILLS_SUBDIR: &str = ".opencode/skills";
 const SKILL_FILE: &str = "SKILL.md";
 const DISABLED_FILE: &str = "SKILL.md.disabled";
 
-fn skills_root(workspace: &Path) -> AiResult<PathBuf> {
-    let workspace = std::fs::canonicalize(workspace)
-        .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", workspace.display())))?;
-    let root = workspace.join(SKILLS_SUBDIR);
-    std::fs::create_dir_all(&root)
+fn ensure_root(root: &Path) -> AiResult<PathBuf> {
+    std::fs::create_dir_all(root)
         .map_err(|e| AiError::Storage(format!("create {}: {e}", root.display())))?;
-    Ok(root)
+    std::fs::canonicalize(root)
+        .map_err(|e| AiError::Storage(format!("canonicalize {}: {e}", root.display())))
 }
 
 fn validate_id(id: &str) -> AiResult<()> {
@@ -37,8 +36,8 @@ fn skill_dir(root: &Path, id: &str) -> AiResult<PathBuf> {
     Ok(root.join(id))
 }
 
-pub fn list(workspace: &Path) -> AiResult<Vec<pb::SkillInfo>> {
-    let root = skills_root(workspace)?;
+pub fn list(root: &Path) -> AiResult<Vec<pb::SkillInfo>> {
+    let root = ensure_root(root)?;
     let mut skills = Vec::new();
     let entries = std::fs::read_dir(&root)
         .map_err(|e| AiError::Storage(format!("read {}: {e}", root.display())))?;
@@ -73,13 +72,13 @@ pub fn list(workspace: &Path) -> AiResult<Vec<pb::SkillInfo>> {
 }
 
 pub fn add(
-    workspace: &Path,
+    root: &Path,
     id: &str,
     name: &str,
     description: &str,
     content: &str,
 ) -> AiResult<pb::SkillInfo> {
-    let root = skills_root(workspace)?;
+    let root = ensure_root(root)?;
     let dir = skill_dir(&root, id)?;
     std::fs::create_dir_all(&dir)
         .map_err(|e| AiError::Storage(format!("create {}: {e}", dir.display())))?;
@@ -117,8 +116,8 @@ pub fn add(
     })
 }
 
-pub fn remove(workspace: &Path, id: &str) -> AiResult<()> {
-    let root = skills_root(workspace)?;
+pub fn remove(root: &Path, id: &str) -> AiResult<()> {
+    let root = ensure_root(root)?;
     let dir = skill_dir(&root, id)?;
     if dir.exists() {
         std::fs::remove_dir_all(&dir)
@@ -127,8 +126,8 @@ pub fn remove(workspace: &Path, id: &str) -> AiResult<()> {
     Ok(())
 }
 
-pub fn set_enabled(workspace: &Path, id: &str, enabled: bool) -> AiResult<pb::SkillInfo> {
-    let root = skills_root(workspace)?;
+pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> AiResult<pb::SkillInfo> {
+    let root = ensure_root(root)?;
     let dir = skill_dir(&root, id)?;
     let active = dir.join(SKILL_FILE);
     let disabled = dir.join(DISABLED_FILE);
@@ -197,30 +196,24 @@ mod tests {
         let workspace = temp.path().join("project");
         std::fs::create_dir_all(&workspace).unwrap();
 
-        let skill = add(
-            &workspace,
-            "hello",
-            "Hello",
-            "Says hello",
-            "Reply with HELLO.",
-        )
-        .unwrap();
+        let root = workspace.join(SKILLS_SUBDIR);
+        let skill = add(&root, "hello", "Hello", "Says hello", "Reply with HELLO.").unwrap();
         assert!(skill.enabled);
         assert_eq!(skill.name, "Hello");
 
-        let skills = list(&workspace).unwrap();
+        let skills = list(&root).unwrap();
         assert_eq!(skills.len(), 1);
         assert_eq!(skills[0].description, "Says hello");
 
-        let disabled = set_enabled(&workspace, "hello", false).unwrap();
+        let disabled = set_enabled(&root, "hello", false).unwrap();
         assert!(!disabled.enabled);
-        assert!(!list(&workspace).unwrap()[0].enabled);
+        assert!(!list(&root).unwrap()[0].enabled);
 
-        let enabled = set_enabled(&workspace, "hello", true).unwrap();
+        let enabled = set_enabled(&root, "hello", true).unwrap();
         assert!(enabled.enabled);
 
-        remove(&workspace, "hello").unwrap();
-        assert!(list(&workspace).unwrap().is_empty());
+        remove(&root, "hello").unwrap();
+        assert!(list(&root).unwrap().is_empty());
     }
 
     #[test]
@@ -228,7 +221,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let workspace = temp.path().join("project");
         std::fs::create_dir_all(&workspace).unwrap();
-        assert!(add(&workspace, "../evil", "x", "", "x").is_err());
-        assert!(remove(&workspace, "../evil").is_err());
+        let root = workspace.join(SKILLS_SUBDIR);
+        assert!(add(&root, "../evil", "x", "", "x").is_err());
+        assert!(remove(&root, "../evil").is_err());
     }
 }

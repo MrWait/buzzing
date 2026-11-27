@@ -158,10 +158,7 @@ class OpenAppService {
     return List<Map<String, dynamic>>.from(r);
   }
 
-  Future<Map<String, dynamic>> addRedirectUri(
-    int appId,
-    String uri,
-  ) async {
+  Future<Map<String, dynamic>> addRedirectUri(int appId, String uri) async {
     return _post('$_base/apps/$appId/redirect-uris', data: {'uri': uri});
   }
 

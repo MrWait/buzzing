@@ -875,36 +875,28 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
         }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
-            let skills =
-                crate::skill::list(std::path::Path::new(&req.workspace_path)).map_err(err)?;
+            let root = skill_root(app, &req.workspace_path, &req.scope)?;
+            let skills = crate::skill::list(&root).map_err(err)?;
             Ok(pb::SkillList { skills }.encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalSkillAdd => {
             let req = pb::SkillAddRequest::decode(payload.as_slice())?;
-            let skill = crate::skill::add(
-                std::path::Path::new(&req.workspace_path),
-                &req.id,
-                &req.name,
-                &req.description,
-                &req.content,
-            )
-            .map_err(err)?;
+            let root = skill_root(app, &req.workspace_path, &req.scope)?;
+            let skill =
+                crate::skill::add(&root, &req.id, &req.name, &req.description, &req.content)
+                    .map_err(err)?;
             Ok(skill.encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalSkillRemove => {
             let req = pb::SkillRef::decode(payload.as_slice())?;
-            crate::skill::remove(std::path::Path::new(&req.workspace_path), &req.id)
-                .map_err(err)?;
+            let root = skill_root(app, &req.workspace_path, &req.scope)?;
+            crate::skill::remove(&root, &req.id).map_err(err)?;
             Ok(Vec::new())
         }
         pb::AiLocalCmd::AiLocalSkillEnable => {
             let req = pb::SkillSetEnabled::decode(payload.as_slice())?;
-            let skill = crate::skill::set_enabled(
-                std::path::Path::new(&req.workspace_path),
-                &req.id,
-                req.enabled,
-            )
-            .map_err(err)?;
+            let root = skill_root(app, &req.workspace_path, &req.scope)?;
+            let skill = crate::skill::set_enabled(&root, &req.id, req.enabled).map_err(err)?;
             Ok(skill.encode_to_vec())
         }
         _ => Err(anyhow!("AI local command not implemented")),
@@ -1058,6 +1050,16 @@ fn to_local_event(event: &AcpEvent) -> pb::AiLocalEvent {
     }
 }
 
+fn skill_root(app: &AppAi, workspace: &str, scope: &str) -> Result<PathBuf> {
+    if scope == "global" {
+        Ok(app.runtime_paths()?.config_dir.join("opencode/skills"))
+    } else {
+        let workspace =
+            std::fs::canonicalize(workspace).map_err(|e| anyhow!("{}: {e}", workspace))?;
+        Ok(workspace.join(crate::skill::SKILLS_SUBDIR))
+    }
+}
+
 fn load_permission_policy(store: &AiStore) -> std::result::Result<PermissionPolicy, AiError> {
     let defaults = PermissionPolicy::default();
     let get = |key: &str, default: &str| -> String {
@@ -1195,8 +1197,9 @@ mod tests {
             .on_ffi_command(command as i32, &req.encode_to_vec())
             .await
             .unwrap();
-        assert_eq!(code, 200);
-        pb::AiLocalResponse::decode(bytes.as_slice()).unwrap()
+        let response = pb::AiLocalResponse::decode(bytes.as_slice()).unwrap();
+        assert_eq!(code, 200, "{}", response.message);
+        response
     }
 
     fn command_for(cmd: pb::AiLocalCmd) -> Command {
@@ -1281,6 +1284,60 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn ffi_global_skill_roundtrip() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillAdd,
+            pb::SkillAddRequest {
+                workspace_path: String::new(),
+                id: "global-helper".into(),
+                name: "Global Helper".into(),
+                description: "Installed globally".into(),
+                content: "Reply GLOBAL.".into(),
+                scope: "global".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let installed = temp
+            .path()
+            .join("ai/config/opencode/skills/global-helper/SKILL.md");
+        assert!(installed.exists());
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillList,
+            pb::SkillListRequest {
+                workspace_path: String::new(),
+                scope: "global".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let list = pb::SkillList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.skills.len(), 1);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillRemove,
+            pb::SkillRef {
+                workspace_path: String::new(),
+                id: "global-helper".into(),
+                scope: "global".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        assert!(!installed.exists());
+    }
+
+    #[tokio::test]
     async fn ffi_skill_roundtrip() {
         let temp = tempfile::tempdir().unwrap();
         let ai = AppAi::new();
@@ -1297,6 +1354,7 @@ mod tests {
                 name: "Hello".into(),
                 description: "Says hello".into(),
                 content: "Reply with HELLO.".into(),
+                scope: String::new(),
             }
             .encode_to_vec(),
         )
@@ -1311,6 +1369,7 @@ mod tests {
             pb::AiLocalCmd::AiLocalSkillList,
             pb::SkillListRequest {
                 workspace_path: workspace.display().to_string(),
+                scope: String::new(),
             }
             .encode_to_vec(),
         )
@@ -1325,6 +1384,7 @@ mod tests {
                 workspace_path: workspace.display().to_string(),
                 id: "hello".into(),
                 enabled: false,
+                scope: String::new(),
             }
             .encode_to_vec(),
         )
@@ -1338,6 +1398,7 @@ mod tests {
             pb::SkillRef {
                 workspace_path: workspace.display().to_string(),
                 id: "hello".into(),
+                scope: String::new(),
             }
             .encode_to_vec(),
         )

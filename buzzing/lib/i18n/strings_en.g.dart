@@ -2528,6 +2528,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Content'
 	String get aiSearchModeContent => 'Content';
+
+	/// en: 'Workspace'
+	String get aiSkillScopeWorkspace => 'Workspace';
+
+	/// en: 'Global'
+	String get aiSkillScopeGlobal => 'Global';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3369,6 +3375,8 @@ extension on Translations {
 			'aiSearchTruncated' => 'Results truncated',
 			'aiSearchModeName' => 'Name',
 			'aiSearchModeContent' => 'Content',
+			'aiSkillScopeWorkspace' => 'Workspace',
+			'aiSkillScopeGlobal' => 'Global',
 			_ => null,
 		};
 	}

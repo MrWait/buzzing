@@ -867,6 +867,8 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiSearchTruncated => '结果已截断';
 	@override String get aiSearchModeName => '文件名';
 	@override String get aiSearchModeContent => '内容';
+	@override String get aiSkillScopeWorkspace => '工作区';
+	@override String get aiSkillScopeGlobal => '全局';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1708,6 +1710,8 @@ extension on TranslationsZh {
 			'aiSearchTruncated' => '结果已截断',
 			'aiSearchModeName' => '文件名',
 			'aiSearchModeContent' => '内容',
+			'aiSkillScopeWorkspace' => '工作区',
+			'aiSkillScopeGlobal' => '全局',
 			_ => null,
 		};
 	}
