@@ -335,11 +335,15 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
               children: [
                 Text(t.aiProviders, style: tt.titleMedium),
                 const SizedBox(width: 8),
-                Text(
-                  t.aiRestartHint,
-                  style: tt.bodySmall?.copyWith(color: cs.outline),
+                Expanded(
+                  child: Text(
+                    t.aiRestartHint,
+                    style: tt.bodySmall?.copyWith(color: cs.outline),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _edit(),
                   icon: const Icon(Icons.add),

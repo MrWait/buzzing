@@ -5,6 +5,7 @@ import 'package:buzzing/controller/sdk_controller.dart';
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/models/idl/command.pb.dart';
+import 'package:flutter/foundation.dart';
 import 'package:protobuf/protobuf.dart';
 
 /// Thin Flutter wrapper over the SDK's `invoke` entry for AI local commands.
@@ -13,25 +14,23 @@ import 'package:protobuf/protobuf.dart';
 /// `ai_local.proto` and returns an `AiLocalResponse`.
 class AiService {
   AiService(this.sdk) {
-    sdk.regPushCallback(Command.AI_LOCAL_EVENT.value, (dynamic data) {
+    sdk?.regPushCallback(Command.AI_LOCAL_EVENT.value, (dynamic data) {
       try {
         final bytes = data is Uint8List
             ? data
             : Uint8List.fromList(List<int>.from(data as List));
-        final event = AiLocalEvent.fromBuffer(bytes);
-        final history = _history.putIfAbsent(event.sessionId, () => []);
-        history.add(event);
-        if (history.length > 2000) {
-          history.removeRange(0, history.length - 2000);
-        }
-        _events.add(event);
+        pushEvent(AiLocalEvent.fromBuffer(bytes));
       } catch (_) {
         // Ignore malformed push payloads; the request path still reports errors.
       }
     });
   }
 
-  final SdkController sdk;
+  /// Test-only constructor: no FFI push registration; overrides must provide
+  /// every command the widget under test uses.
+  AiService.forTest() : sdk = null;
+
+  final SdkController? sdk;
   final _events = StreamController<AiLocalEvent>.broadcast();
   final _history = <String, List<AiLocalEvent>>{};
 
@@ -43,6 +42,18 @@ class AiService {
   List<AiLocalEvent> bufferedEvents(String sessionId) =>
       List.unmodifiable(_history[sessionId] ?? const []);
 
+  /// Feed an event into the same buffer/stream used by FFI pushes. Kept
+  /// visible for widget tests that do not own an SDK controller.
+  @visibleForTesting
+  void pushEvent(AiLocalEvent event) {
+    final history = _history.putIfAbsent(event.sessionId, () => []);
+    history.add(event);
+    if (history.length > 2000) {
+      history.removeRange(0, history.length - 2000);
+    }
+    _events.add(event);
+  }
+
   static const int _commandOffset = 2000;
 
   Future<Uint8List> _invoke(AiLocalCmd cmd, GeneratedMessage request) async {
@@ -53,7 +64,11 @@ class AiService {
     final req = AiLocalRequest.create()
       ..cmd = cmd
       ..payload = request.writeToBuffer();
-    final result = await sdk.invokeAsync(command, req.writeToBuffer());
+    final controller = sdk;
+    if (controller == null) {
+      throw AiException(t.aiError);
+    }
+    final result = await controller.invokeAsync(command, req.writeToBuffer());
     if (result.data == null) {
       throw AiException(t.aiError);
     }
