@@ -23,9 +23,78 @@ pub async fn export_session(
 
     match format {
         "json" => serde_json::to_string_pretty(&events)
+            .map(|text| redact(&text))
             .map_err(|e| AiError::Internal(format!("export json: {e}"))),
-        _ => Ok(format_markdown(&row.title, &row.id, &events)),
+        _ => Ok(redact(&format_markdown(&row.title, &row.id, &events))),
     }
+}
+
+/// Mask common credential and phone-number shapes before export. This is a
+/// best-effort guard, not a substitute for not pasting secrets into prompts.
+pub fn redact(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if text[i..].starts_with("Bearer ") {
+            out.push_str("Bearer ***");
+            i += "Bearer ".len();
+            while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            continue;
+        }
+        if text[i..].starts_with("sk-") {
+            let start = i;
+            i += 3;
+            let token_start = i;
+            while i < bytes.len()
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-' || bytes[i] == b'_')
+            {
+                i += 1;
+            }
+            if i - token_start >= 8 {
+                out.push_str(&text[start..token_start]);
+                out.push_str("***");
+                continue;
+            }
+            out.push_str(&text[start..i]);
+            continue;
+        }
+        if text[i..].starts_with("AKIA") {
+            let start = i;
+            i += 4;
+            let token_start = i;
+            while i < bytes.len() && bytes[i].is_ascii_alphanumeric() {
+                i += 1;
+            }
+            if i - token_start >= 12 {
+                out.push_str(&text[start..token_start]);
+                out.push_str("***");
+                continue;
+            }
+            out.push_str(&text[start..i]);
+            continue;
+        }
+        // Mainland China mobile numbers: 1[3-9]xxxxxxxxx.
+        if bytes[i] == b'1'
+            && i + 11 <= bytes.len()
+            && matches!(bytes[i + 1], b'3'..=b'9')
+            && bytes[i..i + 11].iter().all(|b| b.is_ascii_digit())
+            && (i == 0 || !bytes[i - 1].is_ascii_digit())
+            && (i + 11 == bytes.len() || !bytes[i + 11].is_ascii_digit())
+        {
+            out.push_str(&text[i..i + 3]);
+            out.push_str("****");
+            out.push_str(&text[i + 7..i + 11]);
+            i += 11;
+            continue;
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
 }
 
 pub fn format_markdown(title: &str, session_id: &str, events: &[AcpEvent]) -> String {
@@ -155,5 +224,18 @@ mod tests {
         assert!(text.contains("hi there"));
         assert!(text.contains("diff: `/tmp/a`"));
         assert!(text.contains("usage: 10/100"));
+    }
+
+    #[test]
+    fn redacts_secrets_and_phone_numbers() {
+        let text =
+            "key sk-abcdefgh12345678 token Bearer abc.def AKIAABCDEFGHIJKLMNOP call 13812345678";
+        let redacted = redact(text);
+        assert!(!redacted.contains("abcdefgh12345678"));
+        assert!(!redacted.contains("abc.def"));
+        assert!(!redacted.contains("ABCDEFGHIJKLMNOP"));
+        assert!(!redacted.contains("13812345678"));
+        assert!(redacted.contains("138****5678"));
+        assert!(redacted.contains("Bearer ***"));
     }
 }

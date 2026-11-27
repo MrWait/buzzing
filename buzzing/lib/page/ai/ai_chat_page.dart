@@ -245,12 +245,25 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       final title = tool is Map
           ? (tool['title'] ?? t.aiPermission)
           : t.aiPermission;
+      final diffs = tool is Map ? _diffsFromTool(tool) : const <_ToolDiff>[];
       _permissionOpen = true;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(t.aiPermission),
-          content: Text('$title\n\n${t.aiPermissionHint}'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('$title\n\n${t.aiPermissionHint}'),
+                  for (final diff in diffs) _DiffView(diff: diff),
+                ],
+              ),
+            ),
+          ),
           actions: [
             for (final option in options)
               if (option is Map)
@@ -321,6 +334,25 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       );
       _scrollToBottom();
     } catch (_) {}
+  }
+
+  List<_ToolDiff> _diffsFromTool(Map tool) {
+    final diffs = <_ToolDiff>[];
+    final content = tool['content'];
+    if (content is List) {
+      for (final item in content) {
+        if (item is Map && item['type'] == 'diff') {
+          diffs.add(
+            _ToolDiff(
+              item['path']?.toString() ?? '',
+              item['oldText']?.toString() ?? '',
+              item['newText']?.toString() ?? '',
+            ),
+          );
+        }
+      }
+    }
+    return diffs;
   }
 
   ({String title, String detail, List<_ToolDiff> diffs, String output})?
