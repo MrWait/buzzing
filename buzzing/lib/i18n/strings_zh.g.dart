@@ -843,6 +843,13 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiSkillSaved => 'Skill 已保存';
 	@override String get aiSkillDeleted => 'Skill 已删除';
 	@override String get aiSkillEnabled => '启用';
+	@override String get aiRevert => '回滚文件';
+	@override String get aiReverted => '已回滚';
+	@override String get aiRevertConfirm => '将该文件恢复为本次修改前的内容？';
+	@override String get aiFiles => '工作区文件';
+	@override String get aiEmptyDir => '空目录';
+	@override String get aiParent => '上级';
+	@override String get aiFileTooLarge => '文件过大';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1660,6 +1667,13 @@ extension on TranslationsZh {
 			'aiSkillSaved' => 'Skill 已保存',
 			'aiSkillDeleted' => 'Skill 已删除',
 			'aiSkillEnabled' => '启用',
+			'aiRevert' => '回滚文件',
+			'aiReverted' => '已回滚',
+			'aiRevertConfirm' => '将该文件恢复为本次修改前的内容？',
+			'aiFiles' => '工作区文件',
+			'aiEmptyDir' => '空目录',
+			'aiParent' => '上级',
+			'aiFileTooLarge' => '文件过大',
 			_ => null,
 		};
 	}

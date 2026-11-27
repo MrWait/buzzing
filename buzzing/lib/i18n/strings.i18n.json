@@ -803,5 +803,12 @@
   "aiSkillContentHint": "Explain when to use this skill and the steps to follow",
   "aiSkillSaved": "Skill saved",
   "aiSkillDeleted": "Skill deleted",
-  "aiSkillEnabled": "Enabled"
+  "aiSkillEnabled": "Enabled",
+  "aiRevert": "Revert file",
+  "aiReverted": "File reverted",
+  "aiRevertConfirm": "Restore this file to its content before this edit?",
+  "aiFiles": "Workspace files",
+  "aiEmptyDir": "Empty folder",
+  "aiParent": "Up",
+  "aiFileTooLarge": "File too large"
 }

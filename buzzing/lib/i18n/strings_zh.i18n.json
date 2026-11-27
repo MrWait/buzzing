@@ -803,5 +803,12 @@
   "aiSkillContentHint": "说明何时使用该 Skill 以及要执行的步骤",
   "aiSkillSaved": "Skill 已保存",
   "aiSkillDeleted": "Skill 已删除",
-  "aiSkillEnabled": "启用"
+  "aiSkillEnabled": "启用",
+  "aiRevert": "回滚文件",
+  "aiReverted": "已回滚",
+  "aiRevertConfirm": "将该文件恢复为本次修改前的内容？",
+  "aiFiles": "工作区文件",
+  "aiEmptyDir": "空目录",
+  "aiParent": "上级",
+  "aiFileTooLarge": "文件过大"
 }

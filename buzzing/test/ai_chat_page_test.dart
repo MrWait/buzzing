@@ -1,8 +1,11 @@
+import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
+import 'package:buzzing/page/ai/ai_file_browser.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/service/ai_service.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +14,7 @@ class _FakeAiService extends AiService {
   _FakeAiService() : super.forTest();
 
   final prompts = <String>[];
+  final reverts = <String>[];
 
   @override
   Future<ConfigResult> configGet(String sessionId) async {
@@ -33,6 +37,42 @@ class _FakeAiService extends AiService {
   @override
   Future<SkillList> skillList(String workspacePath) async {
     return SkillList.create();
+  }
+
+  @override
+  Future<FsList> fsList(String workspacePath, String relativePath) async {
+    final list = FsList.create()..relativePath = relativePath;
+    if (relativePath.isEmpty) {
+      list.entries.addAll([
+        FsEntry.create()
+          ..name = 'src'
+          ..path = '$workspacePath/src'
+          ..isDir = true,
+        FsEntry.create()
+          ..name = 'README.md'
+          ..path = '$workspacePath/README.md'
+          ..isDir = false
+          ..sizeBytes = Int64(12),
+      ]);
+    } else {
+      list.entries.add(
+        FsEntry.create()
+          ..name = 'main.rs'
+          ..path = '$workspacePath/src/main.rs'
+          ..isDir = false
+          ..sizeBytes = Int64(10),
+      );
+    }
+    return list;
+  }
+
+  @override
+  Future<void> revertFile(
+    String workspacePath,
+    String path,
+    String oldText,
+  ) async {
+    reverts.add(path);
   }
 
   @override
@@ -132,6 +172,28 @@ void main() {
     expect(find.text('old answer'), findsOneWidget);
   });
 
+  testWidgets('file browser navigates folders', (tester) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: MaterialApp(
+          home: AiFileBrowserDialog(ai: fake, workspace: '/tmp/workspace'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('README.md'), findsOneWidget);
+    await tester.tap(find.text('src'));
+    await tester.pumpAndSettle();
+    expect(find.text('main.rs'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await tester.pumpAndSettle();
+    expect(find.text('README.md'), findsOneWidget);
+  });
+
   testWidgets('settings lists runtime and providers', (tester) async {
     final fake = _FakeAiService();
     await tester.pumpWidget(
@@ -168,7 +230,7 @@ void main() {
       AiLocalEvent.create()
         ..eventType = 'tool_call'
         ..sessionId = 'ses_1'
-        ..payloadJson = '{"ToolCall":{"call":{"toolCallId":"t1","title":"edit","kind":"edit","status":"pending","content":[{"type":"diff","path":"/tmp/a.txt","oldText":"a","newText":"b"}]}}}',
+        ..payloadJson = '{"ToolCall":{"call":{"toolCallId":"t1","title":"edit","kind":"edit","status":"pending","rawOutput":"command finished","content":[{"type":"diff","path":"/tmp/a.txt","oldText":"a","newText":"b"}]}}}',
     );
     await tester.pumpAndSettle();
 
@@ -176,5 +238,11 @@ void main() {
     await tester.tap(find.textContaining('edit'));
     await tester.pumpAndSettle();
     expect(find.text('/tmp/a.txt'), findsOneWidget);
+    expect(find.text('command finished'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, t.aiRevert));
+    await tester.pumpAndSettle();
+    expect(fake.reverts, ['/tmp/a.txt']);
   });
 }

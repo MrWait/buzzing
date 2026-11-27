@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
+import 'package:buzzing/page/ai/ai_file_browser.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_error.dart';
@@ -472,6 +473,50 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     _inputFocus.requestFocus();
   }
 
+  Future<void> _confirmRevert(_ToolDiff diff) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.aiRevert),
+        content: Text('${t.aiRevertConfirm}\n\n${diff.path}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.aiRevert),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _ai.revertFile(widget.workspace, diff.path, diff.oldText);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiReverted)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickWorkspaceFile() async {
+    final attachment = await showDialog<AttachmentRef>(
+      context: context,
+      builder: (dialogContext) =>
+          AiFileBrowserDialog(ai: _ai, workspace: widget.workspace),
+    );
+    if (attachment == null || !mounted) return;
+    setState(() => _attachments.add(attachment));
+  }
+
   Future<void> _pickFiles() async {
     try {
       final result = await FilePicker.pickFiles(allowMultiple: true);
@@ -694,7 +739,11 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                       children: [
-                        for (final diff in message.diffs) _DiffView(diff: diff),
+                        for (final diff in message.diffs)
+                          _DiffView(
+                            diff: diff,
+                            onRevert: () => _confirmRevert(diff),
+                          ),
                         if (message.output.isNotEmpty)
                           Container(
                             width: double.infinity,
@@ -832,6 +881,11 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                           icon: const Icon(Icons.extension_outlined),
                         ),
                       IconButton(
+                        tooltip: t.aiFiles,
+                        onPressed: _busy ? null : _pickWorkspaceFile,
+                        icon: const Icon(Icons.folder_open),
+                      ),
+                      IconButton(
                         tooltip: t.aiAttach,
                         onPressed: _busy ? null : _pickFiles,
                         icon: const Icon(Icons.attach_file),
@@ -876,9 +930,10 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
 }
 
 class _DiffView extends StatelessWidget {
-  const _DiffView({required this.diff});
+  const _DiffView({required this.diff, this.onRevert});
 
   final _ToolDiff diff;
+  final VoidCallback? onRevert;
 
   @override
   Widget build(BuildContext context) {
@@ -904,11 +959,24 @@ class _DiffView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              diff.path,
-              style: Theme.of(context).textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    diff.path,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (onRevert != null)
+                  IconButton(
+                    tooltip: t.aiRevert,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onRevert,
+                    icon: const Icon(Icons.undo, size: 18),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             ...rows,

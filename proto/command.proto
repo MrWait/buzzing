@@ -266,6 +266,8 @@ enum Command {
     AI_LOCAL_ATTACHMENT_REMOVE   = 2181;
     AI_LOCAL_HISTORY_SEARCH      = 2190;
     AI_LOCAL_SESSION_EXPORT      = 2191;
+    AI_LOCAL_REVERT_FILE         = 2192;
+    AI_LOCAL_FS_LIST             = 2193;
     // Push-only: SDK -> Flutter AI event (AiLocalEvent). Never invoked by client.
     AI_LOCAL_EVENT               = 2199;
 }

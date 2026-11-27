@@ -164,6 +164,26 @@ class AiService {
     return SessionSummary.fromBuffer(bytes);
   }
 
+  Future<FsList> fsList(String workspacePath, String relativePath) async {
+    final request = FsListRequest.create()
+      ..workspacePath = workspacePath
+      ..relativePath = relativePath;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_FS_LIST, request);
+    return FsList.fromBuffer(bytes);
+  }
+
+  Future<void> revertFile(
+    String workspacePath,
+    String path,
+    String oldText,
+  ) async {
+    final request = RevertFileRequest.create()
+      ..workspacePath = workspacePath
+      ..path = path
+      ..oldText = oldText;
+    await _invoke(AiLocalCmd.AI_LOCAL_REVERT_FILE, request);
+  }
+
   Future<void> loadSession(String sessionId, String workspacePath) async {
     // `session/load` replays the full history; drop the live buffer first so
     // reopening a session does not duplicate messages.

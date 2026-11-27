@@ -2456,6 +2456,27 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Enabled'
 	String get aiSkillEnabled => 'Enabled';
+
+	/// en: 'Revert file'
+	String get aiRevert => 'Revert file';
+
+	/// en: 'File reverted'
+	String get aiReverted => 'File reverted';
+
+	/// en: 'Restore this file to its content before this edit?'
+	String get aiRevertConfirm => 'Restore this file to its content before this edit?';
+
+	/// en: 'Workspace files'
+	String get aiFiles => 'Workspace files';
+
+	/// en: 'Empty folder'
+	String get aiEmptyDir => 'Empty folder';
+
+	/// en: 'Up'
+	String get aiParent => 'Up';
+
+	/// en: 'File too large'
+	String get aiFileTooLarge => 'File too large';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3273,6 +3294,13 @@ extension on Translations {
 			'aiSkillSaved' => 'Skill saved',
 			'aiSkillDeleted' => 'Skill deleted',
 			'aiSkillEnabled' => 'Enabled',
+			'aiRevert' => 'Revert file',
+			'aiReverted' => 'File reverted',
+			'aiRevertConfirm' => 'Restore this file to its content before this edit?',
+			'aiFiles' => 'Workspace files',
+			'aiEmptyDir' => 'Empty folder',
+			'aiParent' => 'Up',
+			'aiFileTooLarge' => 'File too large',
 			_ => null,
 		};
 	}

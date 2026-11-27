@@ -714,6 +714,98 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             // Attachments live in the composer; nothing to persist here.
             Ok(Vec::new())
         }
+        pb::AiLocalCmd::AiLocalRevertFile => {
+            let req = pb::RevertFileRequest::decode(payload.as_slice())?;
+            let workspace = std::fs::canonicalize(&req.workspace_path)
+                .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", req.workspace_path)))?;
+            let target = PathBuf::from(&req.path);
+            let target = if target.exists() {
+                std::fs::canonicalize(&target)
+                    .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", target.display())))?
+            } else {
+                let parent = target
+                    .parent()
+                    .map(std::fs::canonicalize)
+                    .transpose()
+                    .map_err(|e| AiError::WorkspaceInvalid(format!("revert parent: {e}")))?;
+                match (parent, target.file_name()) {
+                    (Some(parent), Some(name)) => parent.join(name),
+                    _ => return Err(anyhow!("invalid revert path")),
+                }
+            };
+            if !target.starts_with(&workspace) {
+                return Err(AiError::WorkspaceInvalid(
+                    "revert path is outside the workspace".into(),
+                )
+                .into());
+            }
+            if req.old_text.is_empty() {
+                if target.exists() {
+                    std::fs::remove_file(&target).map_err(|e| {
+                        AiError::Storage(format!("remove {}: {e}", target.display()))
+                    })?;
+                }
+            } else {
+                std::fs::write(&target, req.old_text.as_bytes())
+                    .map_err(|e| AiError::Storage(format!("revert {}: {e}", target.display())))?;
+            }
+            tracing::info!(path = %target.display(), "reverted file from tool diff");
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalFsList => {
+            let req = pb::FsListRequest::decode(payload.as_slice())?;
+            let workspace = std::fs::canonicalize(&req.workspace_path)
+                .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", req.workspace_path)))?;
+            let relative = PathBuf::from(&req.relative_path);
+            if relative.is_absolute()
+                || relative
+                    .components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
+                return Err(anyhow!("invalid relative path"));
+            }
+            let dir = if relative.as_os_str().is_empty() {
+                workspace.clone()
+            } else {
+                std::fs::canonicalize(workspace.join(&relative))
+                    .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", req.relative_path)))?
+            };
+            if !dir.starts_with(&workspace) {
+                return Err(AiError::WorkspaceInvalid("path outside workspace".into()).into());
+            }
+            let mut entries = Vec::new();
+            let read = std::fs::read_dir(&dir)
+                .map_err(|e| AiError::Storage(format!("read {}: {e}", dir.display())))?;
+            for entry in read.flatten().take(500) {
+                let file_type = match entry.file_type() {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                };
+                if file_type.is_symlink() {
+                    continue;
+                }
+                let metadata = match entry.metadata() {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                };
+                entries.push(pb::FsEntry {
+                    name: entry.file_name().to_string_lossy().to_string(),
+                    path: entry.path().display().to_string(),
+                    is_dir: metadata.is_dir(),
+                    size_bytes: metadata.len() as i64,
+                });
+            }
+            entries.sort_by(|a, b| {
+                b.is_dir
+                    .cmp(&a.is_dir)
+                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            });
+            Ok(pb::FsList {
+                entries,
+                relative_path: relative.display().to_string(),
+            }
+            .encode_to_vec())
+        }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
             let skills =
@@ -785,6 +877,8 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalAttachmentRemove,
     Command::AiLocalHistorySearch,
     Command::AiLocalSessionExport,
+    Command::AiLocalRevertFile,
+    Command::AiLocalFsList,
 ];
 
 fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
@@ -821,6 +915,8 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalAttachmentRemove => pb::AiLocalCmd::AiLocalAttachmentRemove,
         Command::AiLocalHistorySearch => pb::AiLocalCmd::AiLocalHistorySearch,
         Command::AiLocalSessionExport => pb::AiLocalCmd::AiLocalSessionExport,
+        Command::AiLocalRevertFile => pb::AiLocalCmd::AiLocalRevertFile,
+        Command::AiLocalFsList => pb::AiLocalCmd::AiLocalFsList,
         _ => return None,
     })
 }
@@ -1021,6 +1117,8 @@ mod tests {
             pb::AiLocalCmd::AiLocalSkillAdd => Command::AiLocalSkillAdd,
             pb::AiLocalCmd::AiLocalSkillEnable => Command::AiLocalSkillEnable,
             pb::AiLocalCmd::AiLocalSkillRemove => Command::AiLocalSkillRemove,
+            pb::AiLocalCmd::AiLocalRevertFile => Command::AiLocalRevertFile,
+            pb::AiLocalCmd::AiLocalFsList => Command::AiLocalFsList,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -1145,6 +1243,120 @@ mod tests {
         )
         .await;
         assert_eq!(response.code, 0);
+    }
+
+    #[tokio::test]
+    async fn ffi_fs_list_is_workspace_scoped() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(workspace.join("src")).unwrap();
+        std::fs::write(workspace.join("src/main.rs"), "fn main() {}").unwrap();
+        std::fs::write(workspace.join("README.md"), "hi").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalFsList,
+            pb::FsListRequest {
+                workspace_path: workspace.display().to_string(),
+                relative_path: String::new(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let list = pb::FsList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.entries.len(), 2);
+        assert!(list.entries[0].is_dir);
+        assert_eq!(list.entries[0].name, "src");
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalFsList,
+            pb::FsListRequest {
+                workspace_path: workspace.display().to_string(),
+                relative_path: "src".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let list = pb::FsList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.entries.len(), 1);
+        assert_eq!(list.entries[0].name, "main.rs");
+
+        let request = pb::AiLocalRequest {
+            cmd: pb::AiLocalCmd::AiLocalFsList as i32,
+            payload: pb::FsListRequest {
+                workspace_path: workspace.display().to_string(),
+                relative_path: "../../etc".into(),
+            }
+            .encode_to_vec(),
+        };
+        let (code, _) = ai
+            .on_ffi_command(Command::AiLocalFsList as i32, &request.encode_to_vec())
+            .await
+            .unwrap();
+        assert_ne!(code, 200);
+    }
+
+    #[tokio::test]
+    async fn ffi_revert_file_restores_old_text() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let file = workspace.join("hello.txt");
+        std::fs::write(&file, "changed").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalRevertFile,
+            pb::RevertFileRequest {
+                workspace_path: workspace.display().to_string(),
+                path: file.display().to_string(),
+                old_text: "original".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+
+        // Empty old text means the tool created the file, so revert deletes it.
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalRevertFile,
+            pb::RevertFileRequest {
+                workspace_path: workspace.display().to_string(),
+                path: file.display().to_string(),
+                old_text: String::new(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        assert!(!file.exists());
+
+        // Paths outside the workspace are rejected.
+        let outside = temp.path().join("outside.txt");
+        std::fs::write(&outside, "x").unwrap();
+        let request = pb::AiLocalRequest {
+            cmd: pb::AiLocalCmd::AiLocalRevertFile as i32,
+            payload: pb::RevertFileRequest {
+                workspace_path: workspace.display().to_string(),
+                path: outside.display().to_string(),
+                old_text: "y".into(),
+            }
+            .encode_to_vec(),
+        };
+        let (code, _) = ai
+            .on_ffi_command(Command::AiLocalRevertFile as i32, &request.encode_to_vec())
+            .await
+            .unwrap();
+        assert_ne!(code, 200);
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "x");
     }
 
     #[tokio::test]
