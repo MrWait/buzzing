@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:buzzing/controller/sdk_controller.dart';
@@ -11,9 +12,24 @@ import 'package:protobuf/protobuf.dart';
 /// Local AI commands use the 2100-2199 segment; the SDK maps them to
 /// `ai_local.proto` and returns an `AiLocalResponse`.
 class AiService {
-  AiService(this.sdk);
+  AiService(this.sdk) {
+    sdk.regPushCallback(Command.AI_LOCAL_EVENT.value, (dynamic data) {
+      try {
+        final bytes = data is Uint8List
+            ? data
+            : Uint8List.fromList(List<int>.from(data as List));
+        _events.add(AiLocalEvent.fromBuffer(bytes));
+      } catch (_) {
+        // Ignore malformed push payloads; the request path still reports errors.
+      }
+    });
+  }
 
   final SdkController sdk;
+  final _events = StreamController<AiLocalEvent>.broadcast();
+
+  /// Streaming ACP events pushed by AppAi (`Command.AI_LOCAL_EVENT`).
+  Stream<AiLocalEvent> get events => _events.stream;
 
   static const int _commandOffset = 2000;
 

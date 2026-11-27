@@ -69,6 +69,23 @@ impl RuntimeSupervisor {
     /// Start with extra child-process environment (e.g. BYOK keys).
     /// Values are injected into the child only; they are never logged.
     pub async fn start_with_env(&mut self, extra_env: Vec<(String, String)>) -> AiResult<()> {
+        self.start_inner(extra_env, None).await
+    }
+
+    /// Start and forward ACP events to the AppAi streaming pump.
+    pub async fn start_with_events(
+        &mut self,
+        extra_env: Vec<(String, String)>,
+        event_sink: Option<tokio::sync::mpsc::UnboundedSender<serde_json::Value>>,
+    ) -> AiResult<()> {
+        self.start_inner(extra_env, event_sink).await
+    }
+
+    async fn start_inner(
+        &mut self,
+        extra_env: Vec<(String, String)>,
+        event_sink: Option<tokio::sync::mpsc::UnboundedSender<serde_json::Value>>,
+    ) -> AiResult<()> {
         if self.client.is_some() {
             return Ok(());
         }
@@ -77,6 +94,7 @@ impl RuntimeSupervisor {
 
         let mut cfg = RuntimeConfig::new(&self.bin, &self.paths.root);
         cfg.extra_env = extra_env;
+        cfg.event_sink = event_sink;
         let client =
             AcpClient::spawn(&cfg).map_err(|e| AiError::RuntimeUnavailable(e.to_string()))?;
         let capabilities = client

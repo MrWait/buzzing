@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
-import 'package:buzzing/provider/sdk_provider.dart';
+import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_service.dart';
@@ -31,7 +31,7 @@ class _AiPageState extends ConsumerState<AiPage> {
   @override
   void initState() {
     super.initState();
-    _ai = AiService(ref.read(sdkProvider));
+    _ai = ref.read(aiServiceProvider);
     _workspace.text = Platform.environment['HOME'] ?? '';
     _refresh();
   }

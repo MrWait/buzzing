@@ -36,6 +36,9 @@ pub struct RuntimeConfig {
     /// Extra child-process environment (e.g. BYOK provider keys). Never log
     /// values from this field.
     pub extra_env: Vec<(String, String)>,
+    /// Optional secondary event sink used by AppAi to push streaming events
+    /// to Flutter while the internal queue is consumed by prompt/load.
+    pub event_sink: Option<mpsc::UnboundedSender<Value>>,
 }
 
 impl RuntimeConfig {
@@ -49,6 +52,7 @@ impl RuntimeConfig {
             enable_client_terminal: false,
             enable_elicitation: true,
             extra_env: Vec::new(),
+            event_sink: None,
         }
     }
 }
@@ -157,6 +161,7 @@ impl AcpClient {
         let pending_task = pending.clone();
         let out_task = out_tx.clone();
         let event_task = event_tx.clone();
+        let event_sink = cfg.event_sink.clone();
         let permission_mode = cfg.permission_mode;
         let enable_elicitation = cfg.enable_elicitation;
         tokio::spawn(async move {
@@ -182,6 +187,9 @@ impl AcpClient {
 
                 // Forward every server request/notification for reporting.
                 let _ = event_task.send(value.clone());
+                if let Some(sink) = &event_sink {
+                    let _ = sink.send(value.clone());
+                }
 
                 if method == "session/request_permission" {
                     let reply = permission_reply(permission_mode, &value);

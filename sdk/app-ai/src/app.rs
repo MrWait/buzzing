@@ -1,4 +1,5 @@
 use crate::error::AiError;
+use crate::event::{AcpEvent, EventMapper};
 use crate::history;
 use crate::local_proto::ai::local as pb;
 use crate::model::ModelCatalog;
@@ -48,7 +49,11 @@ impl AppAi {
         let mut guard = self.inner.lock().await;
         if guard.is_none() {
             let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
-            supervisor.start().await?;
+            let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
+            tokio::spawn(event_pump(event_rx));
+            supervisor
+                .start_with_events(Vec::new(), Some(event_tx))
+                .await?;
             let store = AiStore::open(&paths)?;
             let sessions = SessionManager::new(store.clone());
             *guard = Some(AiState {
@@ -456,6 +461,42 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
     })
 }
 
+async fn event_pump(mut rx: tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>) {
+    while let Some(value) = rx.recv().await {
+        let Some(event) = EventMapper::map(&value) else {
+            continue;
+        };
+        let local = to_local_event(&event);
+        if let Ok(hub) = service::BizHub::get() {
+            hub.ffi
+                .ffi_push(Command::AiLocalEvent as i32, local.encode_to_vec());
+        }
+    }
+}
+
+fn to_local_event(event: &AcpEvent) -> pb::AiLocalEvent {
+    let (event_type, session_id) = match event {
+        AcpEvent::UserMessageChunk { session_id, .. } => ("user_message_chunk", session_id),
+        AcpEvent::AgentMessageChunk { session_id, .. } => ("agent_message_chunk", session_id),
+        AcpEvent::AgentThoughtChunk { session_id, .. } => ("agent_thought_chunk", session_id),
+        AcpEvent::ToolCall { session_id, .. } => ("tool_call", session_id),
+        AcpEvent::ToolCallUpdate { session_id, .. } => ("tool_call_update", session_id),
+        AcpEvent::Plan { session_id, .. } => ("plan", session_id),
+        AcpEvent::Usage { session_id, .. } => ("usage", session_id),
+        AcpEvent::ConfigOptions { session_id, .. } => ("config_options", session_id),
+        AcpEvent::AvailableCommands { session_id, .. } => ("available_commands", session_id),
+        AcpEvent::PermissionRequest { session_id, .. } => ("permission_request", session_id),
+        AcpEvent::ElicitationRequest { session_id, .. } => ("elicitation_request", session_id),
+        AcpEvent::SessionInfo { session_id, .. } => ("session_info", session_id),
+        AcpEvent::Unknown { session_id, .. } => ("unknown", session_id),
+    };
+    pb::AiLocalEvent {
+        event_type: event_type.to_string(),
+        session_id: session_id.clone(),
+        payload_json: serde_json::to_string(event).unwrap_or_default(),
+    }
+}
+
 fn summary_to_proto(summary: &SessionSummary) -> pb::SessionSummary {
     pb::SessionSummary {
         id: summary.id.clone(),
@@ -574,6 +615,19 @@ mod tests {
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             _ => panic!("test command not mapped"),
         }
+    }
+
+    #[test]
+    fn maps_stream_event_to_local_push() {
+        let event = AcpEvent::AgentMessageChunk {
+            session_id: "ses_1".into(),
+            message_id: Some("m1".into()),
+            text: "hello".into(),
+        };
+        let local = to_local_event(&event);
+        assert_eq!(local.event_type, "agent_message_chunk");
+        assert_eq!(local.session_id, "ses_1");
+        assert!(local.payload_json.contains("hello"));
     }
 
     #[tokio::test]

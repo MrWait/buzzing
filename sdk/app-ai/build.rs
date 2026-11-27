@@ -3,8 +3,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // --manifest-path from the repository root (where sdk/.cargo/config.toml
     // is not part of cargo's config discovery).
     if std::env::var_os("PROTOC").is_none() {
-        let candidate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tool/protoc/bin/protoc");
+        let candidate =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tool/protoc/bin/protoc");
         if candidate.exists() {
             std::env::set_var("PROTOC", candidate);
         }

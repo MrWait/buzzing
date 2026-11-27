@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/provider/sdk_provider.dart';
+import 'package:buzzing/models/idl/ai_local.pb.dart';
+import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,18 +36,97 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   final _scroll = ScrollController();
   final _messages = <_ChatMessage>[];
   bool _busy = false;
+  StreamSubscription<AiLocalEvent>? _events;
+  int? _streamingIndex;
+  String _streamingText = '';
 
   @override
   void initState() {
     super.initState();
-    _ai = AiService(ref.read(sdkProvider));
+    _ai = ref.read(aiServiceProvider);
+    _events = _ai.events.listen(_onEvent);
   }
 
   @override
   void dispose() {
+    _events?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onEvent(AiLocalEvent event) {
+    if (event.sessionId.isNotEmpty && event.sessionId != widget.sessionId) {
+      return;
+    }
+    if (event.eventType == 'agent_message_chunk') {
+      final text = _payloadText(event.payloadJson);
+      if (text == null || text.isEmpty) return;
+      _streamingText += text;
+      if (_streamingIndex == null) {
+        setState(() {
+          _messages.add(_ChatMessage(_streamingText, user: false));
+          _streamingIndex = _messages.length - 1;
+        });
+      } else {
+        setState(() {
+          _messages[_streamingIndex!] = _ChatMessage(
+            _streamingText,
+            user: false,
+          );
+        });
+      }
+      _scrollToBottom();
+    } else if (event.eventType == 'tool_call' ||
+        event.eventType == 'tool_call_update') {
+      final tool = _payloadTool(event.payloadJson);
+      if (tool.isNotEmpty) {
+        setState(() => _messages.add(_ChatMessage(tool, user: false)));
+        _scrollToBottom();
+      }
+    } else if (event.eventType == 'permission_request') {
+      setState(
+        () => _messages.add(
+          _ChatMessage('[permission] ${event.payloadJson}', user: false),
+        ),
+      );
+      _scrollToBottom();
+    }
+  }
+
+  String? _payloadText(String payload) {
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return null;
+      final chunk = decoded['AgentMessageChunk'];
+      if (chunk is Map) return chunk['text'] as String?;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _payloadTool(String payload) {
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return '';
+      final call =
+          decoded['ToolCall']?['call'] ?? decoded['ToolCallUpdate']?['call'];
+      if (call is! Map) return '';
+      final title = call['title'] ?? call['id'] ?? 'tool';
+      final status = call['status'] ?? '';
+      final content = call['content'];
+      if (content is List) {
+        for (final item in content) {
+          if (item is Map && item['type'] == 'diff') {
+            return '[tool] $title $status · diff ${item['path']}';
+          }
+        }
+      }
+      return '[tool] $title $status';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<void> _send() async {
@@ -53,18 +136,23 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       _messages.add(_ChatMessage(text, user: true));
       _input.clear();
       _busy = true;
+      _streamingIndex = null;
+      _streamingText = '';
     });
     _scrollToBottom();
     try {
       final result = await _ai.prompt(widget.sessionId, text);
       if (!mounted) return;
       setState(() {
-        _messages.add(
-          _ChatMessage(
-            result.text.isEmpty ? t.aiNoText : result.text,
-            user: false,
-          ),
-        );
+        final finalText = _streamingText.isEmpty ? result.text : _streamingText;
+        final textToShow = finalText.isEmpty ? t.aiNoText : finalText;
+        if (_streamingIndex == null) {
+          _messages.add(_ChatMessage(textToShow, user: false));
+        } else if (_streamingText.isEmpty) {
+          _messages[_streamingIndex!] = _ChatMessage(textToShow, user: false);
+        }
+        _streamingIndex = null;
+        _streamingText = '';
       });
     } catch (e) {
       if (!mounted) return;
