@@ -28,6 +28,8 @@ pub enum PermissionMode {
 
 pub type PermissionPending = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
 
+const PERMISSION_TIMEOUT: Duration = Duration::from_secs(300);
+
 #[derive(Debug, Clone)]
 pub struct RuntimeConfig {
     pub bin: PathBuf,
@@ -210,9 +212,14 @@ impl AcpClient {
                             let pending = pending_permissions_task.clone();
                             let out = out_task.clone();
                             tokio::spawn(async move {
-                                let reply = rx.await.unwrap_or_else(
-                                    |_| json!({ "outcome": { "outcome": "cancelled" } }),
-                                );
+                                // Do not leave a prompt parked forever if the UI
+                                // disappears; expire to a rejection.
+                                let reply = match timeout(PERMISSION_TIMEOUT, rx).await {
+                                    Ok(Ok(value)) => value,
+                                    Ok(Err(_)) | Err(_) => {
+                                        json!({ "outcome": { "outcome": "cancelled" } })
+                                    }
+                                };
                                 let _ = out.send(json!({
                                     "jsonrpc": "2.0",
                                     "id": id,

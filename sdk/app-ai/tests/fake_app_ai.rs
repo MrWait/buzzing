@@ -105,12 +105,7 @@ async fn ffi_end_to_end_with_fake_runtime() {
     assert_eq!(config.model, "fake/model");
     assert_eq!(config.mode, "build");
 
-    let response = call(
-        &ai,
-        pb::AiLocalCmd::AiLocalRuntimeDiagnose,
-        Vec::new(),
-    )
-    .await;
+    let response = call(&ai, pb::AiLocalCmd::AiLocalRuntimeDiagnose, Vec::new()).await;
     let diagnose = pb::DiagnoseResult::decode(response.payload.as_slice()).unwrap();
     assert!(diagnose.json.contains("\"state\": \"ready\""));
     assert!(!diagnose.json.contains("hello fake"));

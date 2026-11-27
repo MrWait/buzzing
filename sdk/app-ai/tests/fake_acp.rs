@@ -106,10 +106,7 @@ async fn fake_stream_error_load_permission_cancel() {
     );
 
     // Cancellation.
-    let (cancel_id, cancel_rx) = client
-        .start_prompt(&summary.id, "SLOW")
-        .await
-        .unwrap();
+    let (cancel_id, cancel_rx) = client.start_prompt(&summary.id, "SLOW").await.unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
     client.cancel(&summary.id).unwrap();
     let response = client.await_response(cancel_id, cancel_rx).await.unwrap();

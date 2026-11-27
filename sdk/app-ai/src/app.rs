@@ -17,6 +17,7 @@ use proto::idl::command::Command;
 use serde_json::{json, Value};
 use service::ai::BizAi;
 use service::{AppTrait, Event, InitRequest, LoginRequest};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 use tokio::sync::{Mutex, MutexGuard};
@@ -35,6 +36,8 @@ pub struct AppAi {
     paths: Arc<StdMutex<Option<RuntimePaths>>>,
     cancel: Arc<StdMutex<Option<tokio::sync::mpsc::UnboundedSender<Value>>>>,
     permissions: Arc<StdMutex<Option<PermissionPending>>>,
+    /// request_id -> (session_id, action) for audit logging.
+    permission_meta: Arc<StdMutex<HashMap<String, (String, String)>>>,
 }
 
 impl AppAi {
@@ -44,6 +47,7 @@ impl AppAi {
             paths: Arc::new(StdMutex::new(None)),
             cancel: Arc::new(StdMutex::new(None)),
             permissions: Arc::new(StdMutex::new(None)),
+            permission_meta: Arc::new(StdMutex::new(HashMap::new())),
         }
     }
 
@@ -83,7 +87,12 @@ impl AppAi {
             }
             let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
             let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
-            tokio::spawn(event_pump(event_rx));
+            let store = AiStore::open(&paths)?;
+            tokio::spawn(event_pump(
+                event_rx,
+                store.clone(),
+                self.permission_meta.clone(),
+            ));
             supervisor
                 .start_with_events(extra_env, Some(event_tx))
                 .await?;
@@ -91,7 +100,6 @@ impl AppAi {
                 *self.cancel.lock().unwrap() = Some(client.cancel_handle());
                 *self.permissions.lock().unwrap() = Some(client.permission_pending());
             }
-            let store = AiStore::open(&paths)?;
             let sessions = SessionManager::new(store.clone());
             *guard = Some(AiState {
                 supervisor,
@@ -429,6 +437,31 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             };
             if let Some(tx) = pending.lock().await.remove(&req.request_id) {
                 let _ = tx.send(outcome);
+            }
+            let meta = app
+                .permission_meta
+                .lock()
+                .map_err(|_| anyhow!("permission meta poisoned"))?
+                .remove(&req.request_id);
+            if let Some((session_id, action)) = meta {
+                if let Ok(guard) = app.ensure_state().await {
+                    if let Some(state) = guard.as_ref() {
+                        let decision = if req.option_id.is_empty() {
+                            "cancelled"
+                        } else {
+                            &req.option_id
+                        };
+                        if let Err(err) = state.store.record_approval(
+                            &session_id,
+                            &action,
+                            &req.request_id,
+                            decision,
+                            "",
+                        ) {
+                            tracing::warn!(error = %err, "record approval failed");
+                        }
+                    }
+                }
             }
             Ok(Vec::new())
         }
@@ -792,11 +825,37 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
     })
 }
 
-async fn event_pump(mut rx: tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>) {
+async fn event_pump(
+    mut rx: tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>,
+    store: AiStore,
+    permission_meta: Arc<StdMutex<HashMap<String, (String, String)>>>,
+) {
     while let Some(value) = rx.recv().await {
         let Some(event) = EventMapper::map(&value) else {
             continue;
         };
+        if let AcpEvent::PermissionRequest {
+            request_id,
+            session_id,
+            tool_call,
+            ..
+        } = &event
+        {
+            let action = tool_call
+                .get("title")
+                .or_else(|| tool_call.get("kind"))
+                .and_then(Value::as_str)
+                .unwrap_or("permission")
+                .to_string();
+            if let Ok(mut meta) = permission_meta.lock() {
+                meta.insert(request_id.clone(), (session_id.clone(), action.clone()));
+            }
+            if let Err(err) =
+                store.record_approval(session_id, &action, request_id, "requested", "")
+            {
+                tracing::warn!(error = %err, "record approval request failed");
+            }
+        }
         let local = to_local_event(&event);
         if let Ok(hub) = service::BizHub::get() {
             hub.ffi

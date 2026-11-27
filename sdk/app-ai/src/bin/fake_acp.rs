@@ -228,10 +228,7 @@ async fn prompt(
     }
 
     if text.contains("PERMISSION") {
-        let permission_id = format!(
-            "perm-{}",
-            next_permission.fetch_add(1, Ordering::SeqCst)
-        );
+        let permission_id = format!("perm-{}", next_permission.fetch_add(1, Ordering::SeqCst));
         let (tx, rx) = oneshot::channel();
         pending.lock().await.insert(permission_id.clone(), tx);
         let _ = out.send(json!({

@@ -47,12 +47,14 @@ class _ChatMessage {
     required this.kind,
     this.detail = '',
     this.diffs = const [],
+    this.output = '',
   });
 
   final String text;
   final _MessageKind kind;
   final String detail;
   final List<_ToolDiff> diffs;
+  final String output;
 
   bool get user => kind == _MessageKind.user;
   bool get tool => kind == _MessageKind.tool;
@@ -204,6 +206,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
               kind: _MessageKind.tool,
               detail: tool.detail,
               diffs: tool.diffs,
+              output: tool.output,
             ),
           ),
         );
@@ -319,9 +322,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (_) {}
   }
 
-  ({String title, String detail, List<_ToolDiff> diffs})? _payloadTool(
-    String payload,
-  ) {
+  ({String title, String detail, List<_ToolDiff> diffs, String output})?
+  _payloadTool(String payload) {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is! Map) return null;
@@ -332,6 +334,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       final status = call['status'] ?? '';
       final detail = const JsonEncoder.withIndent('  ').convert(call);
       final diffs = <_ToolDiff>[];
+      final output = StringBuffer();
+      final rawOutput = call['rawOutput'];
+      if (rawOutput is String && rawOutput.isNotEmpty) {
+        output.write(rawOutput);
+      } else if (rawOutput is Map || rawOutput is List) {
+        output.write(const JsonEncoder.withIndent('  ').convert(rawOutput));
+      }
       final content = call['content'];
       if (content is List) {
         for (final item in content) {
@@ -343,10 +352,22 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                 item['newText']?.toString() ?? '',
               ),
             );
+          } else if (item is Map && item['type'] == 'content') {
+            final nested = item['content'];
+            if (nested is Map && nested['text'] is String) {
+              output.writeln(nested['text']);
+            }
+          } else if (item is Map && item['type'] == 'text') {
+            if (item['text'] is String) output.writeln(item['text']);
           }
         }
       }
-      return (title: '$title · $status', detail: detail, diffs: diffs);
+      return (
+        title: '$title · $status',
+        detail: detail,
+        diffs: diffs,
+        output: output.toString().trim(),
+      );
     } catch (_) {
       return null;
     }
@@ -674,7 +695,26 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                       children: [
                         for (final diff in message.diffs) _DiffView(diff: diff),
-                        if (message.diffs.isEmpty)
+                        if (message.output.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: SelectableText(
+                              message.output,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        if (message.diffs.isEmpty && message.output.isEmpty)
                           Align(
                             alignment: Alignment.centerLeft,
                             child: SelectableText(
