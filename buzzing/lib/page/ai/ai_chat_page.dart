@@ -39,6 +39,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   StreamSubscription<AiLocalEvent>? _events;
   int? _streamingIndex;
   String _streamingText = '';
+  bool _permissionOpen = false;
 
   @override
   void initState() {
@@ -85,12 +86,52 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
         _scrollToBottom();
       }
     } else if (event.eventType == 'permission_request') {
-      setState(
-        () => _messages.add(
-          _ChatMessage('[permission] ${event.payloadJson}', user: false),
+      _showPermission(event.payloadJson);
+    }
+  }
+
+  Future<void> _showPermission(String payload) async {
+    if (_permissionOpen || !mounted) return;
+    try {
+      final decoded = jsonDecode(payload);
+      final request = decoded is Map ? decoded['PermissionRequest'] : null;
+      if (request is! Map) return;
+      final requestId = request['request_id']?.toString() ?? '';
+      final options = (request['options'] as List?) ?? const [];
+      if (requestId.isEmpty || options.isEmpty) return;
+
+      final tool = request['tool_call'];
+      final title = tool is Map
+          ? (tool['title'] ?? t.aiPermission)
+          : t.aiPermission;
+      _permissionOpen = true;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(t.aiPermission),
+          content: Text('$title\n\n${t.aiPermissionHint}'),
+          actions: [
+            for (final option in options)
+              if (option is Map)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                    _ai.respondPermission(
+                      requestId,
+                      option['optionId']?.toString() ?? '',
+                    );
+                  },
+                  child: Text(
+                    option['name']?.toString() ??
+                        option['optionId']?.toString() ??
+                        t.aiPermission,
+                  ),
+                ),
+          ],
         ),
       );
-      _scrollToBottom();
+    } finally {
+      _permissionOpen = false;
     }
   }
 
@@ -268,11 +309,18 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _busy ? null : _send,
-                    icon: const Icon(Icons.send),
-                    tooltip: t.aiSend,
-                  ),
+                  if (_busy)
+                    IconButton.filledTonal(
+                      onPressed: () => _ai.cancel(widget.sessionId),
+                      icon: const Icon(Icons.stop),
+                      tooltip: t.aiStop,
+                    )
+                  else
+                    IconButton.filled(
+                      onPressed: _send,
+                      icon: const Icon(Icons.send),
+                      tooltip: t.aiSend,
+                    ),
                 ],
               ),
             ),

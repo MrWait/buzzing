@@ -22,7 +22,11 @@ pub enum PermissionMode {
     AllowAlways,
     Reject,
     Cancel,
+    /// Forward the request to the UI and wait for `respond_permission`.
+    Manual,
 }
+
+pub type PermissionPending = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
 
 #[derive(Debug, Clone)]
 pub struct RuntimeConfig {
@@ -61,6 +65,7 @@ pub struct AcpClient {
     child: Child,
     outgoing: mpsc::UnboundedSender<Value>,
     pending: Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>,
+    pending_permissions: PermissionPending,
     next_id: AtomicU64,
     events: mpsc::UnboundedReceiver<Value>,
     stderr: Arc<Mutex<Vec<String>>>,
@@ -117,6 +122,7 @@ impl AcpClient {
 
         let pending: Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>> =
             Arc::new(Mutex::new(HashMap::new()));
+        let pending_permissions: PermissionPending = Arc::new(Mutex::new(HashMap::new()));
         let stderr_buf = Arc::new(Mutex::new(Vec::<String>::new()));
         let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Value>();
         let (event_tx, event_rx) = mpsc::unbounded_channel::<Value>();
@@ -163,6 +169,7 @@ impl AcpClient {
         let event_task = event_tx.clone();
         let event_sink = cfg.event_sink.clone();
         let permission_mode = cfg.permission_mode;
+        let pending_permissions_task = pending_permissions.clone();
         let enable_elicitation = cfg.enable_elicitation;
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
@@ -192,13 +199,37 @@ impl AcpClient {
                 }
 
                 if method == "session/request_permission" {
-                    let reply = permission_reply(permission_mode, &value);
-                    if let (Some(id), Some(reply)) = (value.get("id"), reply) {
-                        let _ = out_task.send(json!({
-                            "jsonrpc": "2.0",
-                            "id": id,
-                            "result": reply
-                        }));
+                    if permission_mode == PermissionMode::Manual {
+                        if let Some(id) = value.get("id").cloned() {
+                            let id_str = id.to_string();
+                            let (tx, rx) = oneshot::channel();
+                            pending_permissions_task
+                                .lock()
+                                .await
+                                .insert(id_str.clone(), tx);
+                            let pending = pending_permissions_task.clone();
+                            let out = out_task.clone();
+                            tokio::spawn(async move {
+                                let reply = rx.await.unwrap_or_else(
+                                    |_| json!({ "outcome": { "outcome": "cancelled" } }),
+                                );
+                                let _ = out.send(json!({
+                                    "jsonrpc": "2.0",
+                                    "id": id,
+                                    "result": reply
+                                }));
+                                pending.lock().await.remove(&id_str);
+                            });
+                        }
+                    } else {
+                        let reply = permission_reply(permission_mode, &value);
+                        if let (Some(id), Some(reply)) = (value.get("id"), reply) {
+                            let _ = out_task.send(json!({
+                                "jsonrpc": "2.0",
+                                "id": id,
+                                "result": reply
+                            }));
+                        }
                     }
                 } else if method == "elicitation/create" {
                     if let Some(id) = value.get("id") {
@@ -239,6 +270,7 @@ impl AcpClient {
             child,
             outgoing: out_tx,
             pending,
+            pending_permissions,
             next_id: AtomicU64::new(1),
             events: event_rx,
             stderr: stderr_buf,
@@ -386,6 +418,20 @@ impl AcpClient {
         self.stderr.lock().await.join("\n")
     }
 
+    pub fn cancel_handle(&self) -> mpsc::UnboundedSender<Value> {
+        self.outgoing.clone()
+    }
+
+    pub fn permission_pending(&self) -> PermissionPending {
+        self.pending_permissions.clone()
+    }
+
+    pub async fn respond_permission(&self, request_id: &str, outcome: Value) {
+        if let Some(tx) = self.pending_permissions.lock().await.remove(request_id) {
+            let _ = tx.send(outcome);
+        }
+    }
+
     pub async fn shutdown(mut self) {
         drop(self.outgoing);
         if timeout(Duration::from_secs(3), self.child.wait())
@@ -443,6 +489,7 @@ fn permission_reply(mode: PermissionMode, request: &Value) -> Option<Value> {
         PermissionMode::AllowAlways => ["allow_always", "allow_once"],
         PermissionMode::Reject => ["reject_once", "reject_always"],
         PermissionMode::Cancel => unreachable!(),
+        PermissionMode::Manual => unreachable!(),
     };
     let chosen = preferred
         .iter()
@@ -459,4 +506,110 @@ fn permission_reply(mode: PermissionMode, request: &Value) -> Option<Value> {
     Some(json!({
         "outcome": { "outcome": "selected", "optionId": option_id }
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::write_default_config;
+    use crate::runtime::RuntimePaths;
+    use serde_json::json;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn manual_permission_roundtrip_with_runtime() {
+        if std::env::var("M1_TEST_RUNTIME").is_err() {
+            return;
+        }
+        let Ok(bin) = crate::runtime::resolve_opencode_bin() else {
+            return;
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        write_default_config(&paths).unwrap();
+        let config_path = paths.opencode_config();
+        let mut value: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+        if let Some(rules) = value.get_mut("permissions").and_then(|v| v.as_array_mut()) {
+            for rule in rules {
+                if rule.get("action").and_then(|v| v.as_str()) == Some("edit") {
+                    rule["effect"] = serde_json::Value::String("ask".into());
+                }
+            }
+        }
+        std::fs::write(&config_path, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
+
+        let work = temp.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("hello.txt"), "hello world\n").unwrap();
+
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut cfg = RuntimeConfig::new(&bin, &paths.root);
+        cfg.permission_mode = PermissionMode::Manual;
+        cfg.event_sink = Some(tx);
+        cfg.request_timeout = Duration::from_secs(120);
+        let client = Arc::new(AcpClient::spawn(&cfg).unwrap());
+        client.initialize().await.unwrap();
+        let new = client.new_session(&work).await.unwrap();
+        let sid = new["sessionId"].as_str().unwrap().to_string();
+        client
+            .set_model(&sid, "opencode/deepseek-v4.1-flash-free")
+            .await
+            .unwrap();
+
+        let client2 = client.clone();
+        let responder = tokio::spawn(async move {
+            while let Some(value) = rx.recv().await {
+                if value.get("method").and_then(|v| v.as_str())
+                    != Some("session/request_permission")
+                {
+                    continue;
+                }
+                let id = value.get("id").unwrap().to_string();
+                let options = value["params"]["options"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let option = options
+                    .iter()
+                    .find(|o| o.get("kind").and_then(|v| v.as_str()) == Some("allow_once"))
+                    .or_else(|| options.first());
+                if let Some(option) = option {
+                    client2
+                        .respond_permission(
+                            &id,
+                            json!({
+                                "outcome": {
+                                    "outcome": "selected",
+                                    "optionId": option["optionId"]
+                                }
+                            }),
+                        )
+                        .await;
+                }
+            }
+        });
+
+        let response = timeout(
+            Duration::from_secs(90),
+            client.prompt(
+                &sid,
+                "Edit hello.txt: replace hello with goodbye. Use the edit tool. Reply done.",
+            ),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        responder.abort();
+        // Wait for the responder future to be dropped so it releases its Arc.
+        let _ = responder.await;
+        assert_eq!(
+            response.get("stopReason").and_then(|v| v.as_str()),
+            Some("end_turn")
+        );
+        let after = std::fs::read_to_string(work.join("hello.txt")).unwrap_or_default();
+        assert!(after.contains("goodbye"), "file after: {after}");
+        let client = Arc::try_unwrap(client).ok().unwrap();
+        client.shutdown().await;
+    }
 }

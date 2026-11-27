@@ -769,6 +769,9 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiThinking => '正在处理...';
 	@override String get aiError => '出错了';
 	@override String get aiExport => '导出';
+	@override String get aiPermission => '需要确认';
+	@override String get aiPermissionHint => 'Agent 请求执行以下操作';
+	@override String get aiStop => '停止';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1512,6 +1515,9 @@ extension on TranslationsZh {
 			'aiThinking' => '正在处理...',
 			'aiError' => '出错了',
 			'aiExport' => '导出',
+			'aiPermission' => '需要确认',
+			'aiPermissionHint' => 'Agent 请求执行以下操作',
+			'aiStop' => '停止',
 			_ => null,
 		};
 	}

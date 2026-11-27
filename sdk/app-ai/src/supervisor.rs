@@ -1,4 +1,4 @@
-use crate::acp::{AcpClient, RuntimeConfig};
+use crate::acp::{AcpClient, PermissionMode, RuntimeConfig};
 use crate::config::write_default_config;
 use crate::error::{AiError, AiResult};
 use crate::runtime::{opencode_version, resolve_opencode_bin, RuntimePaths, RuntimeStatus};
@@ -17,6 +17,7 @@ pub struct RuntimeSupervisor {
     status: RuntimeStatus,
     capabilities: Option<Value>,
     client: Option<AcpClient>,
+    permission_mode: PermissionMode,
 }
 
 impl RuntimeSupervisor {
@@ -30,6 +31,7 @@ impl RuntimeSupervisor {
             status: RuntimeStatus::NotStarted,
             capabilities: None,
             client: None,
+            permission_mode: PermissionMode::AllowOnce,
         })
     }
 
@@ -57,6 +59,10 @@ impl RuntimeSupervisor {
         matches!(self.status, RuntimeStatus::Ready)
     }
 
+    pub fn client(&self) -> Option<&AcpClient> {
+        self.client.as_ref()
+    }
+
     pub fn client_mut(&mut self) -> Option<&mut AcpClient> {
         self.client.as_mut()
     }
@@ -78,6 +84,8 @@ impl RuntimeSupervisor {
         extra_env: Vec<(String, String)>,
         event_sink: Option<tokio::sync::mpsc::UnboundedSender<serde_json::Value>>,
     ) -> AiResult<()> {
+        // UI-driven sessions ask for permission through the event stream.
+        self.permission_mode = PermissionMode::Manual;
         self.start_inner(extra_env, event_sink).await
     }
 
@@ -95,6 +103,7 @@ impl RuntimeSupervisor {
         let mut cfg = RuntimeConfig::new(&self.bin, &self.paths.root);
         cfg.extra_env = extra_env;
         cfg.event_sink = event_sink;
+        cfg.permission_mode = self.permission_mode;
         let client =
             AcpClient::spawn(&cfg).map_err(|e| AiError::RuntimeUnavailable(e.to_string()))?;
         let capabilities = client

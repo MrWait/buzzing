@@ -729,5 +729,8 @@
   "aiNoText": "(no reply text)",
   "aiThinking": "Working...",
   "aiError": "Something went wrong",
-  "aiExport": "Export"
+  "aiExport": "Export",
+  "aiPermission": "Permission required",
+  "aiPermissionHint": "The agent requested this action",
+  "aiStop": "Stop"
 }

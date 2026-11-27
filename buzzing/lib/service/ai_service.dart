@@ -110,6 +110,13 @@ class AiService {
     await _invoke(AiLocalCmd.AI_LOCAL_PROMPT_CANCEL, request);
   }
 
+  Future<void> respondPermission(String requestId, String optionId) async {
+    final request = PermissionReply.create()
+      ..requestId = requestId
+      ..optionId = optionId;
+    await _invoke(AiLocalCmd.AI_LOCAL_PERMISSION_REPLY, request);
+  }
+
   Future<SessionSummary> rename(String sessionId, String title) async {
     final request = SessionRenameRequest.create()
       ..sessionId = sessionId

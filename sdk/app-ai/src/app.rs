@@ -1,7 +1,7 @@
+use crate::acp::PermissionPending;
 use crate::error::AiError;
 use crate::event::{AcpEvent, EventMapper};
 use crate::history;
-use proto::idl::ai_local as pb;
 use crate::model::ModelCatalog;
 use crate::runtime::{RuntimePaths, RuntimeStatus};
 use crate::session::{SessionManager, SessionSummary};
@@ -10,7 +10,9 @@ use crate::supervisor::RuntimeSupervisor;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use prost::Message;
+use proto::idl::ai_local as pb;
 use proto::idl::command::Command;
+use serde_json::{json, Value};
 use service::ai::BizAi;
 use service::{AppTrait, Event, InitRequest, LoginRequest};
 use std::path::PathBuf;
@@ -29,6 +31,8 @@ struct AiState {
 pub struct AppAi {
     inner: Arc<Mutex<Option<AiState>>>,
     paths: Arc<StdMutex<Option<RuntimePaths>>>,
+    cancel: Arc<StdMutex<Option<tokio::sync::mpsc::UnboundedSender<Value>>>>,
+    permissions: Arc<StdMutex<Option<PermissionPending>>>,
 }
 
 impl AppAi {
@@ -36,6 +40,8 @@ impl AppAi {
         Self {
             inner: Arc::new(Mutex::new(None)),
             paths: Arc::new(StdMutex::new(None)),
+            cancel: Arc::new(StdMutex::new(None)),
+            permissions: Arc::new(StdMutex::new(None)),
         }
     }
 
@@ -54,6 +60,10 @@ impl AppAi {
             supervisor
                 .start_with_events(Vec::new(), Some(event_tx))
                 .await?;
+            if let Some(client) = supervisor.client() {
+                *self.cancel.lock().unwrap() = Some(client.cancel_handle());
+                *self.permissions.lock().unwrap() = Some(client.permission_pending());
+            }
             let store = AiStore::open(&paths)?;
             let sessions = SessionManager::new(store.clone());
             *guard = Some(AiState {
@@ -215,18 +225,19 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
         }
         pb::AiLocalCmd::AiLocalPromptCancel => {
             let req = pb::SessionRef::decode(payload.as_slice())?;
-            let mut guard = app.ensure_state().await.map_err(err)?;
-            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
-            state
-                .sessions
-                .cancel(
-                    state
-                        .supervisor
-                        .client_mut()
-                        .ok_or_else(|| anyhow!("runtime client missing"))?,
-                    &req.session_id,
-                )
-                .map_err(err)?;
+            let cancel = app
+                .cancel
+                .lock()
+                .map_err(|_| anyhow!("cancel handle poisoned"))?
+                .clone()
+                .ok_or_else(|| anyhow!("runtime not ready"))?;
+            cancel
+                .send(json!({
+                    "jsonrpc": "2.0",
+                    "method": "session/cancel",
+                    "params": { "sessionId": req.session_id }
+                }))
+                .map_err(|_| anyhow!("runtime writer closed"))?;
             Ok(Vec::new())
         }
         pb::AiLocalCmd::AiLocalSessionRename => {
@@ -291,6 +302,26 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 .await
                 .map_err(err)?;
             Ok(summary_to_proto(&summary).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalPermissionReply => {
+            let req = pb::PermissionReply::decode(payload.as_slice())?;
+            let pending = app
+                .permissions
+                .lock()
+                .map_err(|_| anyhow!("permission map poisoned"))?
+                .clone()
+                .ok_or_else(|| anyhow!("runtime not ready"))?;
+            let outcome = if req.option_id.is_empty() {
+                json!({ "outcome": { "outcome": "cancelled" } })
+            } else {
+                json!({
+                    "outcome": { "outcome": "selected", "optionId": req.option_id }
+                })
+            };
+            if let Some(tx) = pending.lock().await.remove(&req.request_id) {
+                let _ = tx.send(outcome);
+            }
+            Ok(Vec::new())
         }
         pb::AiLocalCmd::AiLocalConfigSet => {
             let req = pb::ConfigSet::decode(payload.as_slice())?;

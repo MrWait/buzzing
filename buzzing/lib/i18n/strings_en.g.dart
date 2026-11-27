@@ -2234,6 +2234,15 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Export'
 	String get aiExport => 'Export';
+
+	/// en: 'Permission required'
+	String get aiPermission => 'Permission required';
+
+	/// en: 'The agent requested this action'
+	String get aiPermissionHint => 'The agent requested this action';
+
+	/// en: 'Stop'
+	String get aiStop => 'Stop';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -2977,6 +2986,9 @@ extension on Translations {
 			'aiThinking' => 'Working...',
 			'aiError' => 'Something went wrong',
 			'aiExport' => 'Export',
+			'aiPermission' => 'Permission required',
+			'aiPermissionHint' => 'The agent requested this action',
+			'aiStop' => 'Stop',
 			_ => null,
 		};
 	}
