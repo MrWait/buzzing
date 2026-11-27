@@ -681,6 +681,40 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             // Attachments live in the composer; nothing to persist here.
             Ok(Vec::new())
         }
+        pb::AiLocalCmd::AiLocalSkillList => {
+            let req = pb::SkillListRequest::decode(payload.as_slice())?;
+            let skills =
+                crate::skill::list(std::path::Path::new(&req.workspace_path)).map_err(err)?;
+            Ok(pb::SkillList { skills }.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSkillAdd => {
+            let req = pb::SkillAddRequest::decode(payload.as_slice())?;
+            let skill = crate::skill::add(
+                std::path::Path::new(&req.workspace_path),
+                &req.id,
+                &req.name,
+                &req.description,
+                &req.content,
+            )
+            .map_err(err)?;
+            Ok(skill.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSkillRemove => {
+            let req = pb::SkillRef::decode(payload.as_slice())?;
+            crate::skill::remove(std::path::Path::new(&req.workspace_path), &req.id)
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalSkillEnable => {
+            let req = pb::SkillSetEnabled::decode(payload.as_slice())?;
+            let skill = crate::skill::set_enabled(
+                std::path::Path::new(&req.workspace_path),
+                &req.id,
+                req.enabled,
+            )
+            .map_err(err)?;
+            Ok(skill.encode_to_vec())
+        }
         _ => Err(anyhow!("AI local command not implemented")),
     }
 }
@@ -924,6 +958,10 @@ mod tests {
             pb::AiLocalCmd::AiLocalRuntimeDiagnose => Command::AiLocalRuntimeDiagnose,
             pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
             pb::AiLocalCmd::AiLocalAttachmentAdd => Command::AiLocalAttachmentAdd,
+            pb::AiLocalCmd::AiLocalSkillList => Command::AiLocalSkillList,
+            pb::AiLocalCmd::AiLocalSkillAdd => Command::AiLocalSkillAdd,
+            pb::AiLocalCmd::AiLocalSkillEnable => Command::AiLocalSkillEnable,
+            pb::AiLocalCmd::AiLocalSkillRemove => Command::AiLocalSkillRemove,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -983,6 +1021,71 @@ mod tests {
             .await
             .unwrap();
         assert_ne!(code, 200);
+    }
+
+    #[tokio::test]
+    async fn ffi_skill_roundtrip() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillAdd,
+            pb::SkillAddRequest {
+                workspace_path: workspace.display().to_string(),
+                id: "hello".into(),
+                name: "Hello".into(),
+                description: "Says hello".into(),
+                content: "Reply with HELLO.".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let skill = pb::SkillInfo::decode(response.payload.as_slice()).unwrap();
+        assert!(skill.enabled);
+        assert!(skill.content.contains("HELLO"));
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillList,
+            pb::SkillListRequest {
+                workspace_path: workspace.display().to_string(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let list = pb::SkillList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.skills.len(), 1);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillEnable,
+            pb::SkillSetEnabled {
+                workspace_path: workspace.display().to_string(),
+                id: "hello".into(),
+                enabled: false,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let skill = pb::SkillInfo::decode(response.payload.as_slice()).unwrap();
+        assert!(!skill.enabled);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSkillRemove,
+            pb::SkillRef {
+                workspace_path: workspace.display().to_string(),
+                id: "hello".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
     }
 
     #[tokio::test]

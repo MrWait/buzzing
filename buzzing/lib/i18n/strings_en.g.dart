@@ -2417,6 +2417,45 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Plan'
 	String get aiPlan => 'Plan';
+
+	/// en: 'Skills'
+	String get aiSkills => 'Skills';
+
+	/// en: 'No skills in this workspace'
+	String get aiNoSkills => 'No skills in this workspace';
+
+	/// en: 'Add skill'
+	String get aiAddSkill => 'Add skill';
+
+	/// en: 'Edit skill'
+	String get aiEditSkill => 'Edit skill';
+
+	/// en: 'Skill ID'
+	String get aiSkillId => 'Skill ID';
+
+	/// en: 'lowercase letters, digits or '-', e.g. code-review'
+	String get aiSkillIdHint => 'lowercase letters, digits or \'-\', e.g. code-review';
+
+	/// en: 'Name'
+	String get aiSkillName => 'Name';
+
+	/// en: 'Description'
+	String get aiSkillDescription => 'Description';
+
+	/// en: 'SKILL.md content'
+	String get aiSkillContent => 'SKILL.md content';
+
+	/// en: 'Explain when to use this skill and the steps to follow'
+	String get aiSkillContentHint => 'Explain when to use this skill and the steps to follow';
+
+	/// en: 'Skill saved'
+	String get aiSkillSaved => 'Skill saved';
+
+	/// en: 'Skill deleted'
+	String get aiSkillDeleted => 'Skill deleted';
+
+	/// en: 'Enabled'
+	String get aiSkillEnabled => 'Enabled';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3221,6 +3260,19 @@ extension on Translations {
 			'aiSwitchMode' => 'Switch mode',
 			'aiTool' => 'Tool',
 			'aiPlan' => 'Plan',
+			'aiSkills' => 'Skills',
+			'aiNoSkills' => 'No skills in this workspace',
+			'aiAddSkill' => 'Add skill',
+			'aiEditSkill' => 'Edit skill',
+			'aiSkillId' => 'Skill ID',
+			'aiSkillIdHint' => 'lowercase letters, digits or \'-\', e.g. code-review',
+			'aiSkillName' => 'Name',
+			'aiSkillDescription' => 'Description',
+			'aiSkillContent' => 'SKILL.md content',
+			'aiSkillContentHint' => 'Explain when to use this skill and the steps to follow',
+			'aiSkillSaved' => 'Skill saved',
+			'aiSkillDeleted' => 'Skill deleted',
+			'aiSkillEnabled' => 'Enabled',
 			_ => null,
 		};
 	}

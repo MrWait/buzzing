@@ -256,6 +256,49 @@ class AiService {
     await _invoke(AiLocalCmd.AI_LOCAL_SESSION_DELETE, request);
   }
 
+  Future<SkillList> skillList(String workspacePath) async {
+    final request = SkillListRequest.create()..workspacePath = workspacePath;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_LIST, request);
+    return SkillList.fromBuffer(bytes);
+  }
+
+  Future<SkillInfo> skillAdd({
+    required String workspacePath,
+    required String id,
+    required String name,
+    required String description,
+    required String content,
+  }) async {
+    final request = SkillAddRequest.create()
+      ..workspacePath = workspacePath
+      ..id = id
+      ..name = name
+      ..description = description
+      ..content = content;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_ADD, request);
+    return SkillInfo.fromBuffer(bytes);
+  }
+
+  Future<void> skillRemove(String workspacePath, String id) async {
+    final request = SkillRef.create()
+      ..workspacePath = workspacePath
+      ..id = id;
+    await _invoke(AiLocalCmd.AI_LOCAL_SKILL_REMOVE, request);
+  }
+
+  Future<SkillInfo> skillSetEnabled(
+    String workspacePath,
+    String id,
+    bool enabled,
+  ) async {
+    final request = SkillSetEnabled.create()
+      ..workspacePath = workspacePath
+      ..id = id
+      ..enabled = enabled;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SKILL_ENABLE, request);
+    return SkillInfo.fromBuffer(bytes);
+  }
+
   Future<HistorySearchResult> search(String query) async {
     final request = HistorySearchRequest.create()
       ..query = query

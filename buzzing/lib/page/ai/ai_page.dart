@@ -160,7 +160,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       setState(() => _busy = false);
     }
     if (!mounted) return;
-    context.push(
+    await context.push(
       AppRoute.AI_CHAT,
       extra: {
         'sessionId': session.id,
@@ -168,6 +168,8 @@ class _AiPageState extends ConsumerState<AiPage> {
         'title': session.title,
       },
     );
+    // Titles/status may have changed while chatting.
+    if (mounted) await _refresh();
   }
 
   Future<void> _rename(SessionSummary session) async {
@@ -318,6 +320,14 @@ class _AiPageState extends ConsumerState<AiPage> {
               const SizedBox(width: 12),
               _statusChip(context),
               const Spacer(),
+              IconButton(
+                tooltip: t.aiSkills,
+                onPressed: () => context.push(
+                  AppRoute.AI_SKILLS,
+                  extra: {'workspace': _workspace.text.trim()},
+                ),
+                icon: const Icon(Icons.extension_outlined),
+              ),
               IconButton(
                 tooltip: t.aiSettings,
                 onPressed: () => context.push(AppRoute.AI_SETTINGS),

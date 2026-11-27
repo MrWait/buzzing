@@ -830,6 +830,19 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiSwitchMode => '切换模式';
 	@override String get aiTool => '工具';
 	@override String get aiPlan => '计划';
+	@override String get aiSkills => 'Skills';
+	@override String get aiNoSkills => '当前工作区暂无 Skill';
+	@override String get aiAddSkill => '添加 Skill';
+	@override String get aiEditSkill => '编辑 Skill';
+	@override String get aiSkillId => 'Skill ID';
+	@override String get aiSkillIdHint => '小写字母/数字/中划线，例如 code-review';
+	@override String get aiSkillName => '名称';
+	@override String get aiSkillDescription => '描述';
+	@override String get aiSkillContent => 'SKILL.md 内容';
+	@override String get aiSkillContentHint => '说明何时使用该 Skill 以及要执行的步骤';
+	@override String get aiSkillSaved => 'Skill 已保存';
+	@override String get aiSkillDeleted => 'Skill 已删除';
+	@override String get aiSkillEnabled => '启用';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1634,6 +1647,19 @@ extension on TranslationsZh {
 			'aiSwitchMode' => '切换模式',
 			'aiTool' => '工具',
 			'aiPlan' => '计划',
+			'aiSkills' => 'Skills',
+			'aiNoSkills' => '当前工作区暂无 Skill',
+			'aiAddSkill' => '添加 Skill',
+			'aiEditSkill' => '编辑 Skill',
+			'aiSkillId' => 'Skill ID',
+			'aiSkillIdHint' => '小写字母/数字/中划线，例如 code-review',
+			'aiSkillName' => '名称',
+			'aiSkillDescription' => '描述',
+			'aiSkillContent' => 'SKILL.md 内容',
+			'aiSkillContentHint' => '说明何时使用该 Skill 以及要执行的步骤',
+			'aiSkillSaved' => 'Skill 已保存',
+			'aiSkillDeleted' => 'Skill 已删除',
+			'aiSkillEnabled' => '启用',
 			_ => null,
 		};
 	}

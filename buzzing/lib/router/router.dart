@@ -2,6 +2,7 @@ import 'package:buzzing/page/calendar/calendar_view.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
 import 'package:buzzing/page/ai/ai_page.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
+import 'package:buzzing/page/ai/ai_skills_page.dart';
 import 'package:buzzing/page/chat/chat_view.dart';
 import 'package:buzzing/page/chat/group_edit_page.dart';
 import 'package:buzzing/page/chat/group_manage_page.dart';
@@ -175,6 +176,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       path: AppRoute.AI_SETTINGS,
       pageBuilder: (ctx, state) =>
           _pageBuilder(ctx, state, const AiSettingsPage()),
+    ),
+    GoRoute(
+      path: AppRoute.AI_SKILLS,
+      pageBuilder: (ctx, state) {
+        final extra = (state.extra as Map?) ?? const {};
+        return _pageBuilder(
+          ctx,
+          state,
+          AiSkillsPage(workspace: extra['workspace'] as String? ?? ''),
+        );
+      },
     ),
     GoRoute(
       path: AppRoute.AI_CHAT,

@@ -246,10 +246,34 @@ message SkillInfo {
   string version = 3;
   string description = 4;
   bool enabled = 5;
+  string content = 6;
 }
 
 message SkillList {
   repeated SkillInfo skills = 1;
+}
+
+message SkillListRequest {
+  string workspace_path = 1;
+}
+
+message SkillRef {
+  string workspace_path = 1;
+  string id = 2;
+}
+
+message SkillAddRequest {
+  string workspace_path = 1;
+  string id = 2;
+  string name = 3;
+  string description = 4;
+  string content = 5;
+}
+
+message SkillSetEnabled {
+  string workspace_path = 1;
+  string id = 2;
+  bool enabled = 3;
 }
 
 message HistorySearchRequest {

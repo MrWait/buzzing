@@ -228,6 +228,7 @@ impl SessionManager {
         text: &str,
     ) -> AiResult<Value> {
         self.store.update_session_status(session_id, "running")?;
+        self.maybe_auto_title(session_id, text);
         let result = client
             .prompt(session_id, text)
             .await
@@ -255,6 +256,7 @@ impl SessionManager {
         text: &str,
     ) -> AiResult<(Value, String)> {
         self.store.update_session_status(session_id, "running")?;
+        self.maybe_auto_title(session_id, text);
         let result = client
             .prompt(session_id, text)
             .await
@@ -277,6 +279,33 @@ impl SessionManager {
                 let _ = self.store.update_session_status(session_id, "error");
                 Err(err)
             }
+        }
+    }
+
+    /// Replace the placeholder title with the first prompt line. Users can
+    /// always rename afterwards.
+    fn maybe_auto_title(&self, session_id: &str, text: &str) {
+        let Ok(Some(row)) = self.store.get_session_index(session_id) else {
+            return;
+        };
+        if !row.title.trim().is_empty() && row.title != "New session" {
+            return;
+        }
+        let title: String = text
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(60)
+            .collect();
+        if title.is_empty() {
+            return;
+        }
+        if let Err(err) = self.store.rename_session_index(session_id, &title) {
+            tracing::warn!(session_id, error = %err, "auto title failed");
         }
     }
 
@@ -342,6 +371,30 @@ mod tests {
     use super::*;
     use crate::runtime::RuntimePaths;
     use crate::supervisor::RuntimeSupervisor;
+
+    #[test]
+    fn auto_title_uses_first_prompt_line() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        let store = AiStore::open(&paths).unwrap();
+        let ws = store
+            .upsert_workspace("/tmp/project", "project", None)
+            .unwrap();
+        store
+            .upsert_session_index("ses_1", ws, "New session", "idle", None, None)
+            .unwrap();
+        let manager = SessionManager::new(store);
+        manager.maybe_auto_title("ses_1", "Fix the login bug\nMore details");
+        assert_eq!(
+            manager
+                .store
+                .get_session_index("ses_1")
+                .unwrap()
+                .unwrap()
+                .title,
+            "Fix the login bug"
+        );
+    }
 
     #[tokio::test]
     async fn create_list_rename_delete_with_runtime() {
