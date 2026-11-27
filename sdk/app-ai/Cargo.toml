@@ -28,6 +28,3 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-
-[build-dependencies]
-prost-build = "0.13"

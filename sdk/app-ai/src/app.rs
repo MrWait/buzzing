@@ -1,7 +1,7 @@
 use crate::error::AiError;
 use crate::event::{AcpEvent, EventMapper};
 use crate::history;
-use crate::local_proto::ai::local as pb;
+use proto::idl::ai_local as pb;
 use crate::model::ModelCatalog;
 use crate::runtime::{RuntimePaths, RuntimeStatus};
 use crate::session::{SessionManager, SessionSummary};

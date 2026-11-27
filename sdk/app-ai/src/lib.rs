@@ -5,7 +5,6 @@ pub mod error;
 pub mod event;
 pub mod history;
 pub mod keychain;
-pub mod local_proto;
 pub mod m0;
 pub mod model;
 pub mod provider;

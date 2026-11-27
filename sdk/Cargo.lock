@@ -179,7 +179,6 @@ dependencies = [
  "base-db",
  "keyring",
  "prost",
- "prost-build",
  "proto",
  "serde",
  "serde_json",
