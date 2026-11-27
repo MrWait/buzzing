@@ -128,7 +128,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       );
       if (!mounted) return;
       setState(() => _sessions = [..._sessions, session]);
-      _open(session);
+      await _open(session);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
@@ -307,263 +307,506 @@ class _AiPageState extends ConsumerState<AiPage> {
 
   Widget _buildBody(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final sessions = _filteredSessions;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
+    return ColoredBox(
+      color: cs.surface,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.aiWork, style: tt.titleLarge),
-              const SizedBox(width: 12),
-              _statusChip(context),
-              const Spacer(),
-              IconButton(
-                tooltip: t.aiSkills,
-                onPressed: () => context.push(
-                  AppRoute.AI_SKILLS,
-                  extra: {'workspace': _workspace.text.trim()},
+              _header(context),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: _workspaceCard(context),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: _filterRow(context),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    hintText: t.aiSearchHint,
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: cs.surfaceContainerLow,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    isDense: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
                 ),
-                icon: const Icon(Icons.extension_outlined),
               ),
-              IconButton(
-                tooltip: t.aiSettings,
-                onPressed: () => context.push(AppRoute.AI_SETTINGS),
-                icon: const Icon(Icons.settings_outlined),
+              if (_busy) const LinearProgressIndicator(minHeight: 2),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: _errorBanner(context, _error!),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                child: Row(
+                  children: [
+                    Text(
+                      t.aiSession,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(width: 8),
+                    _countBadge(context, sessions.length),
+                    const Spacer(),
+                    if (_search.text.trim().isNotEmpty)
+                      Text(
+                        '${sessions.length} / ${_sessions.length}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
               ),
-              IconButton(
-                tooltip: t.aiRefresh,
-                onPressed: _busy ? null : _refresh,
-                icon: const Icon(Icons.refresh),
+              Expanded(
+                child: sessions.isEmpty
+                    ? _emptyState(context)
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        itemCount: sessions.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) =>
+                            _sessionTile(context, sessions[index]),
+                      ),
               ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.aiWork, style: tt.headlineMedium),
+                const SizedBox(height: 2),
+                Text(
+                  t.aiSubtitle,
+                  style: tt.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          _statusPill(context),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: t.aiSkills,
+            onPressed: () => context.push(
+              AppRoute.AI_SKILLS,
+              extra: {'workspace': _workspace.text.trim()},
+            ),
+            icon: const Icon(Icons.extension_outlined),
+          ),
+          IconButton(
+            tooltip: t.aiSettings,
+            onPressed: () => context.push(AppRoute.AI_SETTINGS),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          IconButton(
+            tooltip: t.aiRefresh,
+            onPressed: _busy ? null : _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _workspaceCard(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 620;
+          final field = Row(
             children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.folder_open,
+                  size: 20,
+                  color: cs.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: TextField(
                   controller: _workspace,
                   decoration: InputDecoration(
                     labelText: t.aiWorkspace,
                     hintText: t.aiWorkspaceHint,
-                    prefixIcon: const Icon(Icons.folder_open),
-                    border: const OutlineInputBorder(),
+                    border: InputBorder.none,
                     isDense: true,
                   ),
                   onSubmitted: (_) => _refresh(),
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
+            ],
+          );
+          final actions = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OutlinedButton.icon(
                 onPressed: _busy ? null : _refresh,
-                icon: const Icon(Icons.check),
+                icon: const Icon(Icons.check, size: 18),
                 label: Text(t.aiOpen),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: _busy ? null : _create,
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add, size: 18),
                 label: Text(t.aiNewSession),
               ),
             ],
-          ),
-        ),
-        if (_recent.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(t.aiRecent, style: tt.bodySmall),
-                for (final workspace in _recent)
-                  ActionChip(
-                    avatar: const Icon(Icons.history, size: 16),
-                    label: Text(
-                      workspace.name.isEmpty ? workspace.path : workspace.name,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact) ...[
+                field,
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerRight, child: actions),
+              ] else
+                Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: 12),
+                    actions,
+                  ],
+                ),
+              if (_recent.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(t.aiRecent, style: tt.bodySmall),
+                    for (final workspace in _recent)
+                      ActionChip(
+                        avatar: const Icon(Icons.history, size: 16),
+                        label: Text(
+                          workspace.name.isEmpty
+                              ? workspace.path
+                              : workspace.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        tooltip: workspace.path,
+                        onPressed: () {
+                          _workspace.text = workspace.path;
+                          _refresh();
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _filterRow(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Icon(Icons.memory, size: 18, color: cs.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Expanded(
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: _models.any((m) => m.id == _model) ? _model : null,
+              hint: Text(_model),
+              items: [
+                for (final model in _models)
+                  DropdownMenuItem(
+                    value: model.id,
+                    child: Text(
+                      model.id,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    tooltip: workspace.path,
-                    onPressed: () {
-                      _workspace.text = workspace.path;
-                      _refresh();
-                    },
                   ),
               ],
+              onChanged: (value) {
+                if (value != null) setState(() => _model = value);
+              },
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Row(
-            children: [
-              const Icon(Icons.memory, size: 18),
-              const SizedBox(width: 6),
-              Expanded(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _models.any((m) => m.id == _model) ? _model : null,
-                  hint: Text(_model),
-                  items: [
-                    for (final model in _models)
-                      DropdownMenuItem(
-                        value: model.id,
-                        child: Text(
-                          model.id,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _model = value);
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(t.aiMode, style: tt.bodySmall),
-              const SizedBox(width: 6),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'build', label: Text(t.aiModeBuild)),
-                  ButtonSegment(value: 'plan', label: Text(t.aiModePlan)),
-                ],
-                selected: {_mode},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) =>
-                    setState(() => _mode = selection.first),
-              ),
-            ],
-          ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              hintText: t.aiSearchHint,
-              prefixIcon: const Icon(Icons.search),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: (_) => setState(() {}),
+        const SizedBox(width: 12),
+        Text(t.aiMode, style: tt.bodySmall),
+        const SizedBox(width: 6),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'build', label: Text(t.aiModeBuild)),
+            ButtonSegment(value: 'plan', label: Text(t.aiModePlan)),
+          ],
+          selected: {_mode},
+          showSelectedIcon: false,
+          style: ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-        ),
-        if (_busy) const LinearProgressIndicator(),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(_error!, style: TextStyle(color: cs.error)),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(
-            '${t.aiSession} (${sessions.length})',
-            style: tt.titleSmall,
-          ),
-        ),
-        Expanded(
-          child: sessions.isEmpty
-              ? Center(child: Text(t.aiNoSessions))
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: sessions.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    final session = sessions[index];
-                    return Card(
-                      child: ListTile(
-                        leading: Icon(
-                          session.pinned
-                              ? Icons.push_pin
-                              : Icons.chat_bubble_outline,
-                        ),
-                        title: Text(
-                          session.title.isEmpty ? session.id : session.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${session.model} · ${session.status}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (action) {
-                            switch (action) {
-                              case 'pin':
-                                _togglePin(session);
-                              case 'rename':
-                                _rename(session);
-                              case 'fork':
-                                _fork(session);
-                              case 'export':
-                                _export(session);
-                              case 'delete':
-                                _delete(session);
-                            }
-                          },
-                          itemBuilder: (menuContext) => [
-                            PopupMenuItem(
-                              value: 'pin',
-                              child: ListTile(
-                                leading: Icon(
-                                  session.pinned
-                                      ? Icons.push_pin
-                                      : Icons.push_pin_outlined,
-                                ),
-                                title: Text(
-                                  session.pinned ? t.aiUnpin : t.aiPin,
-                                ),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'rename',
-                              child: ListTile(
-                                leading: const Icon(Icons.edit_outlined),
-                                title: Text(t.aiRename),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'fork',
-                              child: ListTile(
-                                leading: const Icon(Icons.call_split),
-                                title: Text(t.aiFork),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'export',
-                              child: ListTile(
-                                leading: const Icon(Icons.copy_all_outlined),
-                                title: Text(t.aiExport),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: ListTile(
-                                leading: const Icon(Icons.delete_outline),
-                                title: Text(t.aiDelete),
-                              ),
-                            ),
-                          ],
-                        ),
-                        onTap: () => _open(session),
-                      ),
-                    );
-                  },
-                ),
+          onSelectionChanged: (selection) =>
+              setState(() => _mode = selection.first),
         ),
       ],
     );
   }
 
-  Widget _statusChip(BuildContext context) {
+  Widget _sessionTile(BuildContext context, SessionSummary session) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final statusColor = switch (session.status) {
+      'running' =>
+        Theme.of(context).extension<BuzzingTheme>()?.warning ?? Colors.orange,
+      'error' => cs.error,
+      _ => Theme.of(context).extension<BuzzingTheme>()?.success ?? Colors.green,
+    };
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _open(session),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: session.pinned
+                      ? cs.primaryContainer
+                      : cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  session.pinned ? Icons.push_pin : Icons.chat_bubble_outline,
+                  size: 19,
+                  color: session.pinned
+                      ? cs.onPrimaryContainer
+                      : cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      session.title.isEmpty ? session.id : session.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            session.status,
+                            style: tt.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            session.model,
+                            style: tt.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz),
+                onSelected: (action) {
+                  switch (action) {
+                    case 'pin':
+                      _togglePin(session);
+                    case 'rename':
+                      _rename(session);
+                    case 'fork':
+                      _fork(session);
+                    case 'export':
+                      _export(session);
+                    case 'delete':
+                      _delete(session);
+                  }
+                },
+                itemBuilder: (menuContext) => [
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: ListTile(
+                      leading: Icon(
+                        session.pinned
+                            ? Icons.push_pin
+                            : Icons.push_pin_outlined,
+                      ),
+                      title: Text(session.pinned ? t.aiUnpin : t.aiPin),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: Text(t.aiRename),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'fork',
+                    child: ListTile(
+                      leading: const Icon(Icons.call_split),
+                      title: Text(t.aiFork),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'export',
+                    child: ListTile(
+                      leading: const Icon(Icons.copy_all_outlined),
+                      title: Text(t.aiExport),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: ListTile(
+                      leading: const Icon(Icons.delete_outline),
+                      title: Text(t.aiDelete),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: cs.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_awesome,
+                size: 30,
+                color: cs.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(t.aiNoSessions, style: tt.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              t.aiSessionHint,
+              style: tt.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBanner(BuildContext context, String message) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 18, color: cs.onErrorContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: TextStyle(color: cs.onErrorContainer)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _countBadge(BuildContext context, int count) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text('$count', style: Theme.of(context).textTheme.labelSmall),
+    );
+  }
+
+  Widget _statusPill(BuildContext context) {
     final bt = Theme.of(context).extension<BuzzingTheme>();
     final state = _status?.state ?? '';
     final ready = state == 'ready';
@@ -572,16 +815,34 @@ class _AiPageState extends ConsumerState<AiPage> {
         ? (bt?.success ?? Colors.green)
         : starting
         ? (bt?.warning ?? Colors.orange)
-        : (Theme.of(context).colorScheme.error);
+        : Theme.of(context).colorScheme.error;
     final label = ready
         ? t.aiRuntimeReady
         : starting
         ? t.aiRuntimeStarting
         : t.aiRuntimeUnavailable;
-    return Chip(
-      avatar: Icon(Icons.circle, size: 10, color: color),
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
     );
   }
 }

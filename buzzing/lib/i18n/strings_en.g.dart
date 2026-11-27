@@ -2534,6 +2534,24 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Global'
 	String get aiSkillScopeGlobal => 'Global';
+
+	/// en: 'Local agent workspace'
+	String get aiSubtitle => 'Local agent workspace';
+
+	/// en: 'Enter a local project folder, then create a session'
+	String get aiStartHint => 'Enter a local project folder, then create a session';
+
+	/// en: 'Start a conversation'
+	String get aiWelcomeTitle => 'Start a conversation';
+
+	/// en: 'Pick a workspace and create a session, or continue one from the list.'
+	String get aiWelcomeHint => 'Pick a workspace and create a session, or continue one from the list.';
+
+	/// en: 'Model'
+	String get aiModel => 'Model';
+
+	/// en: 'Sessions you create will appear here'
+	String get aiSessionHint => 'Sessions you create will appear here';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3377,6 +3395,12 @@ extension on Translations {
 			'aiSearchModeContent' => 'Content',
 			'aiSkillScopeWorkspace' => 'Workspace',
 			'aiSkillScopeGlobal' => 'Global',
+			'aiSubtitle' => 'Local agent workspace',
+			'aiStartHint' => 'Enter a local project folder, then create a session',
+			'aiWelcomeTitle' => 'Start a conversation',
+			'aiWelcomeHint' => 'Pick a workspace and create a session, or continue one from the list.',
+			'aiModel' => 'Model',
+			'aiSessionHint' => 'Sessions you create will appear here',
 			_ => null,
 		};
 	}

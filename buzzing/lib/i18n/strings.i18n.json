@@ -829,5 +829,11 @@
   "aiSearchModeName": "Name",
   "aiSearchModeContent": "Content",
   "aiSkillScopeWorkspace": "Workspace",
-  "aiSkillScopeGlobal": "Global"
+  "aiSkillScopeGlobal": "Global",
+  "aiSubtitle": "Local agent workspace",
+  "aiStartHint": "Enter a local project folder, then create a session",
+  "aiWelcomeTitle": "Start a conversation",
+  "aiWelcomeHint": "Pick a workspace and create a session, or continue one from the list.",
+  "aiModel": "Model",
+  "aiSessionHint": "Sessions you create will appear here"
 }

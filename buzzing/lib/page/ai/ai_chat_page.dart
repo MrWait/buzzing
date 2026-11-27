@@ -771,7 +771,6 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -872,226 +871,360 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: _messages.isEmpty
+                      ? _emptyChat(context)
+                      : ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                          itemCount: _messages.length,
+                          itemBuilder: (context, index) =>
+                              _messageItem(context, _messages[index]),
+                        ),
+                ),
+              ),
+            ),
+            if (_busy || _usage != null || _contextSize > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _statusLine(context),
+              ),
+            _composer(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyChat(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: cs.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_awesome,
+                size: 30,
+                color: cs.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(t.aiWelcomeTitle, style: tt.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              t.aiWelcomeHint,
+              textAlign: TextAlign.center,
+              style: tt.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusLine(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    if (_busy) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (_busy) const LinearProgressIndicator(),
-          Expanded(
-            child: ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
-                if (message.kind == _MessageKind.plan) {
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: const Icon(Icons.checklist, size: 18),
-                      title: Text(
-                        message.text,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      subtitle: Text(message.detail),
-                    ),
-                  );
-                }
-                if (message.tool) {
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ExpansionTile(
-                      leading: const Icon(Icons.build_outlined, size: 18),
-                      title: Text(
-                        message.text,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(t.aiThinking, style: tt.bodySmall),
+        ],
+      );
+    }
+    final cs = Theme.of(context).colorScheme;
+    final label = _usage != null
+        ? '${t.aiTokens}: ${_usage!.inputTokens} → ${_usage!.outputTokens}'
+        : '${t.aiContext}: $_contextUsed / $_contextSize';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label, style: tt.bodySmall),
+    );
+  }
+
+  Widget _messageItem(BuildContext context, _ChatMessage message) {
+    if (message.kind == _MessageKind.plan) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 40, bottom: 8),
+        child: _planCard(context, message),
+      );
+    }
+    if (message.tool) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 40, bottom: 8),
+        child: _toolCard(context, message),
+      );
+    }
+    return _bubble(context, message);
+  }
+
+  Widget _bubble(BuildContext context, _ChatMessage message) {
+    final cs = Theme.of(context).colorScheme;
+    final bubble = GestureDetector(
+      onLongPress: () => _copy(message.text),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 680),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: message.user ? cs.primaryContainer : cs.surfaceContainerLow,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(message.user ? 16 : 4),
+            bottomRight: Radius.circular(message.user ? 4 : 16),
+          ),
+          border: message.user ? null : Border.all(color: cs.outlineVariant),
+        ),
+        child: SelectableText(
+          message.text,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+    );
+    if (message.user) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Flexible(child: bubble)],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _avatar(context, Icons.auto_awesome),
+          const SizedBox(width: 10),
+          Flexible(child: bubble),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatar(BuildContext context, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Icon(icon, size: 16, color: cs.onPrimaryContainer),
+    );
+  }
+
+  Widget _planCard(BuildContext context, _ChatMessage message) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.checklist, size: 18, color: cs.primary),
+              const SizedBox(width: 8),
+              Text(message.text, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(message.detail, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolCard(BuildContext context, _ChatMessage message) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      child: ExpansionTile(
+        leading: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(Icons.build_outlined, size: 16, color: cs.primary),
+        ),
+        title: Text(
+          message.text,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        children: [
+          for (final diff in message.diffs)
+            _DiffView(diff: diff, onRevert: () => _confirmRevert(diff)),
+          if (message.output.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                message.output,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+          if (message.diffs.isEmpty && message.output.isEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SelectableText(
+                message.detail,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _composer(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_attachments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8, left: 4),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
-                        for (final diff in message.diffs)
-                          _DiffView(
-                            diff: diff,
-                            onRevert: () => _confirmRevert(diff),
-                          ),
-                        if (message.output.isNotEmpty)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(6),
+                        for (final attachment in _attachments)
+                          InputChip(
+                            avatar: const Icon(
+                              Icons.insert_drive_file,
+                              size: 16,
                             ),
-                            child: SelectableText(
-                              message.output,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                              ),
+                            label: Text(
+                              attachment.path
+                                  .split(Platform.pathSeparator)
+                                  .last,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        if (message.diffs.isEmpty && message.output.isEmpty)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: SelectableText(
-                              message.detail,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                              ),
-                            ),
+                            tooltip: attachment.path,
+                            onDeleted: () =>
+                                setState(() => _attachments.remove(attachment)),
                           ),
                       ],
                     ),
-                  );
-                }
-                return Align(
-                  alignment: message.user
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: GestureDetector(
-                    onLongPress: () => _copy(message.text),
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: message.user
-                            ? cs.primaryContainer
-                            : cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SelectableText(
-                        message.text,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
                   ),
-                );
-              },
-            ),
-          ),
-          if (_busy)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    t.aiThinking,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            )
-          else if (_usage != null || _contextSize > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                _usage != null
-                    ? '${t.aiTokens}: ${_usage!.inputTokens} → ${_usage!.outputTokens}'
-                    : '${t.aiContext}: $_contextUsed / $_contextSize',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_attachments.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final attachment in _attachments)
-                            InputChip(
-                              avatar: const Icon(
-                                Icons.insert_drive_file,
-                                size: 16,
-                              ),
-                              label: Text(
-                                attachment.path
-                                    .split(Platform.pathSeparator)
-                                    .last,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              tooltip: attachment.path,
-                              onDeleted: () => setState(
-                                () => _attachments.remove(attachment),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      if (_skills.isNotEmpty)
-                        IconButton(
-                          tooltip: t.aiSkills,
-                          onPressed: _busy ? null : _pickSkill,
-                          icon: const Icon(Icons.extension_outlined),
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (_skills.isNotEmpty)
                       IconButton(
-                        tooltip: t.aiFiles,
-                        onPressed: _busy ? null : _pickWorkspaceFile,
-                        icon: const Icon(Icons.folder_open),
+                        tooltip: t.aiSkills,
+                        onPressed: _busy ? null : _pickSkill,
+                        icon: const Icon(Icons.extension_outlined, size: 20),
                       ),
-                      IconButton(
-                        tooltip: t.aiAttach,
-                        onPressed: _busy ? null : _pickFiles,
-                        icon: const Icon(Icons.attach_file),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: _input,
-                          focusNode: _inputFocus,
-                          decoration: InputDecoration(
-                            hintText: t.aiInputHint,
-                            border: const OutlineInputBorder(),
-                            isDense: true,
+                    IconButton(
+                      tooltip: t.aiFiles,
+                      onPressed: _busy ? null : _pickWorkspaceFile,
+                      icon: const Icon(Icons.folder_open, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: t.aiAttach,
+                      onPressed: _busy ? null : _pickFiles,
+                      icon: const Icon(Icons.attach_file, size: 20),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        focusNode: _inputFocus,
+                        decoration: InputDecoration(
+                          hintText: t.aiInputHint,
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 10,
                           ),
-                          minLines: 1,
-                          maxLines: 5,
-                          onSubmitted: (_) => _send(),
                         ),
+                        minLines: 1,
+                        maxLines: 5,
+                        onSubmitted: (_) => _send(),
                       ),
-                      const SizedBox(width: 8),
-                      if (_busy)
-                        IconButton.filledTonal(
-                          onPressed: () => _ai.cancel(widget.sessionId),
-                          icon: const Icon(Icons.stop),
-                          tooltip: t.aiStop,
-                        )
-                      else
-                        IconButton.filled(
-                          onPressed: _send,
-                          icon: const Icon(Icons.send),
-                          tooltip: t.aiSend,
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    const SizedBox(width: 6),
+                    if (_busy)
+                      IconButton.filledTonal(
+                        onPressed: () => _ai.cancel(widget.sessionId),
+                        icon: const Icon(Icons.stop),
+                        tooltip: t.aiStop,
+                      )
+                    else
+                      IconButton.filled(
+                        onPressed: _send,
+                        icon: const Icon(Icons.send),
+                        tooltip: t.aiSend,
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
