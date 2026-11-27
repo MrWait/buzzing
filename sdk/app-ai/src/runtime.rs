@@ -121,6 +121,10 @@ impl RuntimeStatus {
 /// Resolve the opencode binary in this order:
 /// 1) `OPENCODE_BIN`
 /// 2) PATH (`opencode`)
+/// 3) common user-local install locations
+///
+/// GUI apps on macOS are started with a minimal PATH, so relying on `which`
+/// alone makes an installed opencode look missing.
 pub fn resolve_opencode_bin() -> AiResult<PathBuf> {
     if let Ok(v) = std::env::var("OPENCODE_BIN") {
         let p = PathBuf::from(v);
@@ -132,11 +136,40 @@ pub fn resolve_opencode_bin() -> AiResult<PathBuf> {
             p.display()
         )));
     }
-    which("opencode").ok_or_else(|| {
-        AiError::RuntimeUnavailable(
-            "opencode not found; set OPENCODE_BIN or install opencode".to_string(),
-        )
-    })
+    if let Some(path) = which("opencode") {
+        return Ok(path);
+    }
+    for candidate in user_local_candidates() {
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    Err(AiError::RuntimeUnavailable(
+        "opencode not found; set OPENCODE_BIN or install opencode".to_string(),
+    ))
+}
+
+fn user_local_candidates() -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from));
+    if let Some(home) = home {
+        candidates.push(home.join(".opencode/bin/opencode"));
+        candidates.push(home.join(".local/bin/opencode"));
+        candidates.push(home.join("bin/opencode"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        candidates.push(PathBuf::from("/opt/homebrew/bin/opencode"));
+        candidates.push(PathBuf::from("/usr/local/bin/opencode"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        candidates.push(PathBuf::from("/usr/local/bin/opencode"));
+        candidates.push(PathBuf::from("/usr/bin/opencode"));
+    }
+    candidates
 }
 
 pub fn opencode_version(bin: &Path) -> String {
