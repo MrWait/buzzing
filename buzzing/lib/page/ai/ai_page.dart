@@ -5,6 +5,7 @@ import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/routes/app_routes.dart';
+import 'package:buzzing/service/ai_error.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:buzzing/widget/navigate_bar.dart';
@@ -96,7 +97,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -123,7 +124,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       _open(session);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -143,7 +144,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       } catch (e) {
         if (!mounted) return;
         setState(() {
-          _error = e.toString();
+          _error = aiErrorMessage(e);
           _busy = false;
         });
         return;
@@ -206,7 +207,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     }
   }
 
@@ -224,7 +225,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       await _open(forked);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -246,7 +247,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       setState(() => _sessions = next);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     }
   }
 
@@ -261,7 +262,7 @@ class _AiPageState extends ConsumerState<AiPage> {
           .showSnackBar(SnackBar(content: Text(t.aiExportCopied)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     }
   }
 
@@ -274,7 +275,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     }
   }
 

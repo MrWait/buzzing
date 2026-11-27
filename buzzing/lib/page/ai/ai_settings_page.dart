@@ -1,6 +1,7 @@
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
+import 'package:buzzing/service/ai_error.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,7 +46,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -65,7 +66,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
           .showSnackBar(SnackBar(content: Text(t.aiRuntimeRestarted)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -106,7 +107,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -205,7 +206,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
               } catch (e) {
                 if (!dialogContext.mounted) return;
                 ScaffoldMessenger.of(dialogContext)
-                    .showSnackBar(SnackBar(content: Text(e.toString())));
+                    .showSnackBar(SnackBar(content: Text(aiErrorMessage(e))));
               }
             },
             child: Text(t.save),
@@ -241,7 +242,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -259,7 +260,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
           .showSnackBar(SnackBar(content: Text(t.aiProviderDeleted)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = aiErrorMessage(e));
     }
   }
 

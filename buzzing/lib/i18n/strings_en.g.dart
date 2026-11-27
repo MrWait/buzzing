@@ -2369,6 +2369,33 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Small text files are inlined; binaries are referenced by path'
 	String get aiAttachHint => 'Small text files are inlined; binaries are referenced by path';
+
+	/// en: 'Runtime unavailable. Check that opencode is installed and can start.'
+	String get aiErrRuntime => 'Runtime unavailable. Check that opencode is installed and can start.';
+
+	/// en: 'Model authentication failed. Check the provider API key.'
+	String get aiErrAuth => 'Model authentication failed. Check the provider API key.';
+
+	/// en: 'Rate limited. Try again later.'
+	String get aiErrRateLimited => 'Rate limited. Try again later.';
+
+	/// en: 'Context limit reached. Start a new session or remove attachments.'
+	String get aiErrContext => 'Context limit reached. Start a new session or remove attachments.';
+
+	/// en: 'Workspace or file is not accessible. Check the path and permissions.'
+	String get aiErrWorkspace => 'Workspace or file is not accessible. Check the path and permissions.';
+
+	/// en: 'Local storage error. Restart the app and retry.'
+	String get aiErrStorage => 'Local storage error. Restart the app and retry.';
+
+	/// en: 'Retry'
+	String get aiRetry => 'Retry';
+
+	/// en: 'Tokens'
+	String get aiTokens => 'Tokens';
+
+	/// en: 'Context'
+	String get aiContext => 'Context';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3157,6 +3184,15 @@ extension on Translations {
 			'aiDiagnoseTitle' => 'Runtime diagnostics',
 			'aiAttach' => 'Attach file',
 			'aiAttachHint' => 'Small text files are inlined; binaries are referenced by path',
+			'aiErrRuntime' => 'Runtime unavailable. Check that opencode is installed and can start.',
+			'aiErrAuth' => 'Model authentication failed. Check the provider API key.',
+			'aiErrRateLimited' => 'Rate limited. Try again later.',
+			'aiErrContext' => 'Context limit reached. Start a new session or remove attachments.',
+			'aiErrWorkspace' => 'Workspace or file is not accessible. Check the path and permissions.',
+			'aiErrStorage' => 'Local storage error. Restart the app and retry.',
+			'aiRetry' => 'Retry',
+			'aiTokens' => 'Tokens',
+			'aiContext' => 'Context',
 			_ => null,
 		};
 	}

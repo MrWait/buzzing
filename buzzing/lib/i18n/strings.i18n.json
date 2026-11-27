@@ -774,5 +774,14 @@
   "aiDiagnose": "Diagnose",
   "aiDiagnoseTitle": "Runtime diagnostics",
   "aiAttach": "Attach file",
-  "aiAttachHint": "Small text files are inlined; binaries are referenced by path"
+  "aiAttachHint": "Small text files are inlined; binaries are referenced by path",
+  "aiErrRuntime": "Runtime unavailable. Check that opencode is installed and can start.",
+  "aiErrAuth": "Model authentication failed. Check the provider API key.",
+  "aiErrRateLimited": "Rate limited. Try again later.",
+  "aiErrContext": "Context limit reached. Start a new session or remove attachments.",
+  "aiErrWorkspace": "Workspace or file is not accessible. Check the path and permissions.",
+  "aiErrStorage": "Local storage error. Restart the app and retry.",
+  "aiRetry": "Retry",
+  "aiTokens": "Tokens",
+  "aiContext": "Context"
 }

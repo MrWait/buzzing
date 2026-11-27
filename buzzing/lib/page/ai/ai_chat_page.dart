@@ -7,6 +7,7 @@ import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/routes/app_routes.dart';
+import 'package:buzzing/service/ai_error.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,10 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   String _model = '';
   String _mode = '';
   final _attachments = <AttachmentRef>[];
+  String? _lastUserText;
+  Usage? _usage;
+  int _contextUsed = 0;
+  int _contextSize = 0;
 
   @override
   void initState() {
@@ -108,6 +113,17 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
         setState(() => _messages.add(_ChatMessage(tool, user: false)));
         _scrollToBottom();
       }
+    } else if (event.eventType == 'usage') {
+      try {
+        final decoded = jsonDecode(event.payloadJson);
+        final usage = decoded is Map ? decoded['Usage'] : null;
+        if (usage is Map) {
+          setState(() {
+            _contextUsed = (usage['used'] as num?)?.toInt() ?? 0;
+            _contextSize = (usage['size'] as num?)?.toInt() ?? 0;
+          });
+        }
+      } catch (_) {}
     } else if (event.eventType == 'permission_request') {
       _showPermission(event.payloadJson);
     }
@@ -196,7 +212,20 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
-    final attachments = List<AttachmentRef>.from(_attachments);
+    await _sendText(text, attachments: List<AttachmentRef>.from(_attachments));
+  }
+
+  Future<void> _retry() async {
+    final text = _lastUserText;
+    if (text == null || text.isEmpty || _busy) return;
+    await _sendText(text);
+  }
+
+  Future<void> _sendText(
+    String text, {
+    List<AttachmentRef> attachments = const [],
+  }) async {
+    if (_busy) return;
     setState(() {
       _messages.add(_ChatMessage(text, user: true));
       _input.clear();
@@ -204,6 +233,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       _busy = true;
       _streamingIndex = null;
       _streamingText = '';
+      _lastUserText = text;
+      _usage = null;
     });
     _scrollToBottom();
     try {
@@ -223,10 +254,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
         }
         _streamingIndex = null;
         _streamingText = '';
+        _usage = result.hasUsage() ? result.usage : null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+      setState(
+        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
       _scrollToBottom();
@@ -246,7 +280,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+      setState(
+        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+      );
     }
   }
 
@@ -265,7 +301,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+      setState(
+        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+      );
     }
   }
 
@@ -279,7 +317,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
           .showSnackBar(SnackBar(content: Text(t.aiExportCopied)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+      setState(
+        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+      );
     }
   }
 
@@ -344,6 +384,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                   _export();
                 case 'copy':
                   _copyLast();
+                case 'retry':
+                  _retry();
               }
             },
             itemBuilder: (menuContext) => [
@@ -359,6 +401,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                 child: ListTile(
                   leading: const Icon(Icons.copy_all_outlined),
                   title: Text(t.aiExport),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'retry',
+                child: ListTile(
+                  leading: const Icon(Icons.refresh),
+                  title: Text(t.aiRetry),
                 ),
               ),
               PopupMenuItem(
@@ -428,6 +477,17 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
+              ),
+            )
+          else if (_usage != null || _contextSize > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                _usage != null
+                    ? '${t.aiTokens}: ${_usage!.inputTokens} → ${_usage!.outputTokens}'
+                    : '${t.aiContext}: $_contextUsed / $_contextSize',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           SafeArea(

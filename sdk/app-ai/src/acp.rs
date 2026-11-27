@@ -418,6 +418,16 @@ impl AcpClient {
         self.stderr.lock().await.join("\n")
     }
 
+    /// ACP child process id, used for health checks in tests/diagnostics.
+    pub fn pid(&self) -> Option<u32> {
+        self.child.id()
+    }
+
+    /// Cheap liveness probe. `try_wait` reaps the child if it already exited.
+    pub fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub fn cancel_handle(&self) -> mpsc::UnboundedSender<Value> {
         self.outgoing.clone()
     }

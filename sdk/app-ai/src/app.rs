@@ -58,6 +58,15 @@ impl AppAi {
     async fn ensure_state(&self) -> std::result::Result<MutexGuard<'_, Option<AiState>>, AiError> {
         let paths = self.runtime_paths()?;
         let mut guard = self.inner.lock().await;
+        if let Some(state) = guard.as_mut() {
+            // A crashed opencode child should not require an app restart.
+            if state.supervisor.check_health().await? {
+                if let Some(client) = state.supervisor.client() {
+                    *self.cancel.lock().unwrap() = Some(client.cancel_handle());
+                    *self.permissions.lock().unwrap() = Some(client.permission_pending());
+                }
+            }
+        }
         if guard.is_none() {
             // Rebuild the BYOK provider config and child env on every start so
             // settings changes take effect after a runtime restart.

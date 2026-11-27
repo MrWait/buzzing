@@ -814,6 +814,15 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiDiagnoseTitle => '运行时诊断';
 	@override String get aiAttach => '添加附件';
 	@override String get aiAttachHint => '小文本文件会内联，二进制文件按路径引用';
+	@override String get aiErrRuntime => '运行时不可用，请确认 opencode 已安装并可启动。';
+	@override String get aiErrAuth => '模型鉴权失败，请检查服务商 API Key。';
+	@override String get aiErrRateLimited => '请求过于频繁，请稍后重试。';
+	@override String get aiErrContext => '上下文已超限，请新建会话或移除附件。';
+	@override String get aiErrWorkspace => '工作区或文件不可访问，请检查路径与权限。';
+	@override String get aiErrStorage => '本地存储异常，请重启应用后重试。';
+	@override String get aiRetry => '重试';
+	@override String get aiTokens => 'Token';
+	@override String get aiContext => '上下文';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1602,6 +1611,15 @@ extension on TranslationsZh {
 			'aiDiagnoseTitle' => '运行时诊断',
 			'aiAttach' => '添加附件',
 			'aiAttachHint' => '小文本文件会内联，二进制文件按路径引用',
+			'aiErrRuntime' => '运行时不可用，请确认 opencode 已安装并可启动。',
+			'aiErrAuth' => '模型鉴权失败，请检查服务商 API Key。',
+			'aiErrRateLimited' => '请求过于频繁，请稍后重试。',
+			'aiErrContext' => '上下文已超限，请新建会话或移除附件。',
+			'aiErrWorkspace' => '工作区或文件不可访问，请检查路径与权限。',
+			'aiErrStorage' => '本地存储异常，请重启应用后重试。',
+			'aiRetry' => '重试',
+			'aiTokens' => 'Token',
+			'aiContext' => '上下文',
 			_ => null,
 		};
 	}

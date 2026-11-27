@@ -18,6 +18,8 @@ pub struct RuntimeSupervisor {
     capabilities: Option<Value>,
     client: Option<AcpClient>,
     permission_mode: PermissionMode,
+    extra_env: Vec<(String, String)>,
+    event_sink: Option<tokio::sync::mpsc::UnboundedSender<serde_json::Value>>,
 }
 
 impl RuntimeSupervisor {
@@ -32,6 +34,8 @@ impl RuntimeSupervisor {
             capabilities: None,
             client: None,
             permission_mode: PermissionMode::AllowOnce,
+            extra_env: Vec::new(),
+            event_sink: None,
         })
     }
 
@@ -97,6 +101,10 @@ impl RuntimeSupervisor {
         if self.client.is_some() {
             return Ok(());
         }
+        // Retain the start parameters so a crashed child can be restarted with
+        // the same provider env and event sink.
+        self.extra_env = extra_env.clone();
+        self.event_sink = event_sink.clone();
         self.status = RuntimeStatus::Starting;
         write_default_config(&self.paths)?;
 
@@ -126,8 +134,28 @@ impl RuntimeSupervisor {
     }
 
     pub async fn restart(&mut self) -> AiResult<()> {
+        let env = self.extra_env.clone();
+        let sink = self.event_sink.clone();
         self.stop().await;
-        self.start().await
+        self.start_inner(env, sink).await
+    }
+
+    /// Detect a dead ACP child and restart it transparently. Returns true when
+    /// a restart happened so callers can refresh cached handles.
+    pub async fn check_health(&mut self) -> AiResult<bool> {
+        let Some(client) = self.client.as_mut() else {
+            return Ok(false);
+        };
+        if client.is_alive() {
+            return Ok(false);
+        }
+        tracing::warn!("acp child exited; restarting runtime");
+        self.status = RuntimeStatus::Crashed("acp child exited".into());
+        self.client = None;
+        let env = self.extra_env.clone();
+        let sink = self.event_sink.clone();
+        self.start_inner(env, sink).await?;
+        Ok(true)
     }
 }
 
@@ -146,6 +174,28 @@ mod tests {
             assert_eq!(supervisor.status(), &RuntimeStatus::NotStarted);
             assert!(!supervisor.is_ready());
         }
+    }
+
+    #[tokio::test]
+    async fn restarts_after_child_exit() {
+        if std::env::var("M1_TEST_RUNTIME").is_err() {
+            return;
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        let mut supervisor = RuntimeSupervisor::new(paths).unwrap();
+        supervisor.start().await.unwrap();
+        let old_pid = supervisor.client().unwrap().pid().unwrap();
+        let status = std::process::Command::new("kill")
+            .args(["-9", &old_pid.to_string()])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(supervisor.check_health().await.unwrap());
+        assert!(supervisor.is_ready());
+        assert_ne!(supervisor.client().unwrap().pid(), Some(old_pid));
+        supervisor.stop().await;
     }
 
     #[tokio::test]
