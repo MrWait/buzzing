@@ -825,5 +825,7 @@
   "aiSaveSkillHint": "Generate SKILL.md from this conversation, edit it, then save to the workspace.",
   "aiSearchFiles": "Search files",
   "aiNoMatches": "No matching files",
-  "aiSearchTruncated": "Results truncated"
+  "aiSearchTruncated": "Results truncated",
+  "aiSearchModeName": "Name",
+  "aiSearchModeContent": "Content"
 }

@@ -2522,6 +2522,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Results truncated'
 	String get aiSearchTruncated => 'Results truncated';
+
+	/// en: 'Name'
+	String get aiSearchModeName => 'Name';
+
+	/// en: 'Content'
+	String get aiSearchModeContent => 'Content';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3361,6 +3367,8 @@ extension on Translations {
 			'aiSearchFiles' => 'Search files',
 			'aiNoMatches' => 'No matching files',
 			'aiSearchTruncated' => 'Results truncated',
+			'aiSearchModeName' => 'Name',
+			'aiSearchModeContent' => 'Content',
 			_ => null,
 		};
 	}

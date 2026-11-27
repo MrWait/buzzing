@@ -184,6 +184,21 @@ class AiService {
     return FsSearchResult.fromBuffer(bytes);
   }
 
+  Future<FsGrepResult> fsGrep(
+    String workspacePath,
+    String query, {
+    int limit = 100,
+    bool caseSensitive = false,
+  }) async {
+    final request = FsGrepRequest.create()
+      ..workspacePath = workspacePath
+      ..query = query
+      ..limit = limit
+      ..caseSensitive = caseSensitive;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_FS_GREP, request);
+    return FsGrepResult.fromBuffer(bytes);
+  }
+
   Future<void> revertFile(
     String workspacePath,
     String path,

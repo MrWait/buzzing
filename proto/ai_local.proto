@@ -54,6 +54,7 @@ enum AiLocalCmd {
   AI_LOCAL_REVERT_FILE = 192;
   AI_LOCAL_FS_LIST = 193;
   AI_LOCAL_FS_SEARCH = 194;
+  AI_LOCAL_FS_GREP = 195;
 }
 
 message AiLocalRequest {
@@ -322,6 +323,24 @@ message FsSearchRequest {
 
 message FsSearchResult {
   repeated FsEntry entries = 1;
+  bool truncated = 2;
+}
+
+message FsGrepRequest {
+  string workspace_path = 1;
+  string query = 2;
+  int32 limit = 3;
+  bool case_sensitive = 4;
+}
+
+message FsGrepMatch {
+  string path = 1;
+  int32 line = 2;
+  string preview = 3;
+}
+
+message FsGrepResult {
+  repeated FsGrepMatch matches = 1;
   bool truncated = 2;
 }
 

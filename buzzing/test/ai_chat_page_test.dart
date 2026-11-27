@@ -108,6 +108,22 @@ class _FakeAiService extends AiService {
   }
 
   @override
+  Future<FsGrepResult> fsGrep(
+    String workspacePath,
+    String query, {
+    int limit = 100,
+    bool caseSensitive = false,
+  }) async {
+    return FsGrepResult.create()
+      ..matches.add(
+        FsGrepMatch.create()
+          ..path = '$workspacePath/src/main.rs'
+          ..line = 2
+          ..preview = 'let Needle = 1;',
+      );
+  }
+
+  @override
   Future<void> revertFile(
     String workspacePath,
     String path,
@@ -275,6 +291,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('main.rs'), findsOneWidget);
+
+    await tester.tap(find.text(t.aiSearchModeContent));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('L2:'), findsOneWidget);
+    expect(find.textContaining('Needle'), findsOneWidget);
   });
 
   testWidgets('settings lists runtime and providers', (tester) async {

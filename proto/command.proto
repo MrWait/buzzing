@@ -271,6 +271,7 @@ enum Command {
     AI_LOCAL_REVERT_FILE         = 2192;
     AI_LOCAL_FS_LIST             = 2193;
     AI_LOCAL_FS_SEARCH           = 2194;
+    AI_LOCAL_FS_GREP             = 2195;
     // Push-only: SDK -> Flutter AI event (AiLocalEvent). Never invoked by client.
     AI_LOCAL_EVENT               = 2199;
 }

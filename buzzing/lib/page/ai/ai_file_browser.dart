@@ -30,7 +30,9 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
   final _search = TextEditingController();
   Timer? _debounce;
   String _query = '';
+  String _mode = 'name';
   List<FsEntry> _results = const [];
+  List<FsGrepMatch> _grepMatches = const [];
   bool _truncated = false;
   bool _searching = false;
 
@@ -60,6 +62,7 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
       setState(() {
         _query = '';
         _results = const [];
+        _grepMatches = const [];
         _truncated = false;
         _searching = false;
       });
@@ -71,12 +74,23 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
       _error = null;
     });
     try {
-      final result = await widget.ai.fsSearch(widget.workspace, query);
-      if (!mounted) return;
-      setState(() {
-        _results = result.entries;
-        _truncated = result.truncated;
-      });
+      if (_mode == 'name') {
+        final result = await widget.ai.fsSearch(widget.workspace, query);
+        if (!mounted) return;
+        setState(() {
+          _results = result.entries;
+          _grepMatches = const [];
+          _truncated = result.truncated;
+        });
+      } else {
+        final result = await widget.ai.fsGrep(widget.workspace, query);
+        if (!mounted) return;
+        setState(() {
+          _results = const [];
+          _grepMatches = result.matches;
+          _truncated = result.truncated;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
@@ -99,6 +113,7 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
         _search.clear();
         _query = '';
         _results = const [];
+        _grepMatches = const [];
         _truncated = false;
       });
     } catch (e) {
@@ -122,10 +137,12 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
     return _relative.substring(0, index);
   }
 
-  Future<void> _pick(FsEntry entry) async {
+  Future<void> _pick(FsEntry entry) => _pickPath(entry.path);
+
+  Future<void> _pickPath(String path) async {
     setState(() => _busy = true);
     try {
-      final attachment = await widget.ai.attach(entry.path);
+      final attachment = await widget.ai.attach(path);
       if (!mounted) return;
       Navigator.pop(context, attachment);
     } catch (e) {
@@ -139,8 +156,9 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isGrep = _query.isNotEmpty && _mode == 'content';
     final visible = _query.isEmpty ? _entries : _results;
-    final total = visible.length;
+    final total = isGrep ? _grepMatches.length : visible.length;
     return AlertDialog(
       title: Row(
         children: [
@@ -185,6 +203,22 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
               ),
               onChanged: _onQueryChanged,
             ),
+            const SizedBox(height: 6),
+            SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: 'name', label: Text(t.aiSearchModeName)),
+                ButtonSegment(
+                  value: 'content',
+                  label: Text(t.aiSearchModeContent),
+                ),
+              ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) {
+                setState(() => _mode = selection.first);
+                if (_query.isNotEmpty) _runSearch(_query);
+              },
+            ),
             if (_searching) const LinearProgressIndicator(),
             if (_query.isNotEmpty && _truncated)
               Padding(
@@ -205,6 +239,24 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
                   : ListView.builder(
                       itemCount: total,
                       itemBuilder: (context, index) {
+                        if (isGrep) {
+                          final match = _grepMatches[index];
+                          return ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.notes),
+                            title: Text(
+                              _relativeOf(match.path),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              'L${match.line}: ${match.preview}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: _busy ? null : () => _pickPath(match.path),
+                          );
+                        }
                         final entry = visible[index];
                         return ListTile(
                           dense: true,

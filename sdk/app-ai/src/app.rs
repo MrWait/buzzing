@@ -862,6 +862,17 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             .map_err(err)?;
             Ok(pb::FsSearchResult { entries, truncated }.encode_to_vec())
         }
+        pb::AiLocalCmd::AiLocalFsGrep => {
+            let req = pb::FsGrepRequest::decode(payload.as_slice())?;
+            let (matches, truncated) = crate::fs::grep(
+                std::path::Path::new(&req.workspace_path),
+                &req.query,
+                req.limit,
+                req.case_sensitive,
+            )
+            .map_err(err)?;
+            Ok(pb::FsGrepResult { matches, truncated }.encode_to_vec())
+        }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
             let skills =
@@ -938,6 +949,7 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalRevertFile,
     Command::AiLocalFsList,
     Command::AiLocalFsSearch,
+    Command::AiLocalFsGrep,
 ];
 
 fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
@@ -979,6 +991,7 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalRevertFile => pb::AiLocalCmd::AiLocalRevertFile,
         Command::AiLocalFsList => pb::AiLocalCmd::AiLocalFsList,
         Command::AiLocalFsSearch => pb::AiLocalCmd::AiLocalFsSearch,
+        Command::AiLocalFsGrep => pb::AiLocalCmd::AiLocalFsGrep,
         _ => return None,
     })
 }
@@ -1205,6 +1218,7 @@ mod tests {
             pb::AiLocalCmd::AiLocalRevertFile => Command::AiLocalRevertFile,
             pb::AiLocalCmd::AiLocalFsList => Command::AiLocalFsList,
             pb::AiLocalCmd::AiLocalFsSearch => Command::AiLocalFsSearch,
+            pb::AiLocalCmd::AiLocalFsGrep => Command::AiLocalFsGrep,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -1329,6 +1343,34 @@ mod tests {
         )
         .await;
         assert_eq!(response.code, 0);
+    }
+
+    #[tokio::test]
+    async fn ffi_fs_grep_finds_content() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        std::fs::write(workspace.join("a.txt"), "alpha\nneedle here\n").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalFsGrep,
+            pb::FsGrepRequest {
+                workspace_path: workspace.display().to_string(),
+                query: "needle".into(),
+                limit: 10,
+                case_sensitive: false,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let result = pb::FsGrepResult::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(result.matches.len(), 1);
+        assert_eq!(result.matches[0].line, 2);
+        assert!(result.matches[0].preview.contains("needle here"));
     }
 
     #[tokio::test]
