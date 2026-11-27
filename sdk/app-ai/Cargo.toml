@@ -14,11 +14,14 @@ path = "src/bin/acp_sdk_spike.rs"
 [dependencies]
 agent-client-protocol = { version = "5.6.1", features = ["process"] }
 anyhow = { workspace = true }
+async-trait = { workspace = true }
 base-db = { workspace = true }
 keyring = "4"
 prost = { workspace = true }
+proto = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+service = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

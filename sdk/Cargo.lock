@@ -175,12 +175,15 @@ version = "0.1.0"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
+ "async-trait",
  "base-db",
  "keyring",
  "prost",
  "prost-build",
+ "proto",
  "serde",
  "serde_json",
+ "service",
  "tempfile",
  "tokio",
  "tracing",
@@ -707,6 +710,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "app-account",
+ "app-ai",
  "app-calendar",
  "app-chat",
  "app-common",

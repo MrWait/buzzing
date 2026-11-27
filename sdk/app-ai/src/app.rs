@@ -1,0 +1,645 @@
+use crate::error::AiError;
+use crate::history;
+use crate::local_proto::ai::local as pb;
+use crate::model::ModelCatalog;
+use crate::runtime::{RuntimePaths, RuntimeStatus};
+use crate::session::{SessionManager, SessionSummary};
+use crate::store::AiStore;
+use crate::supervisor::RuntimeSupervisor;
+use anyhow::{anyhow, Result};
+use async_trait::async_trait;
+use prost::Message;
+use proto::idl::command::Command;
+use service::ai::BizAi;
+use service::{AppTrait, Event, InitRequest, LoginRequest};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex as StdMutex};
+use tokio::sync::{Mutex, MutexGuard};
+
+struct AiState {
+    supervisor: RuntimeSupervisor,
+    store: AiStore,
+    sessions: SessionManager,
+}
+
+/// SDK-side AI app. Commands arrive through the existing `invoke` FFI entry
+/// using the `Command::AiLocal*` segment (2100-2199).
+#[derive(Clone)]
+pub struct AppAi {
+    inner: Arc<Mutex<Option<AiState>>>,
+    paths: Arc<StdMutex<Option<RuntimePaths>>>,
+}
+
+impl AppAi {
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(None)),
+            paths: Arc::new(StdMutex::new(None)),
+        }
+    }
+
+    async fn ensure_state(&self) -> std::result::Result<MutexGuard<'_, Option<AiState>>, AiError> {
+        let paths = self
+            .paths
+            .lock()
+            .map_err(|_| AiError::Storage("app-ai paths poisoned".into()))?
+            .clone()
+            .ok_or_else(|| AiError::Storage("app-ai not initialized".into()))?;
+        let mut guard = self.inner.lock().await;
+        if guard.is_none() {
+            let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
+            supervisor.start().await?;
+            let store = AiStore::open(&paths)?;
+            let sessions = SessionManager::new(store.clone());
+            *guard = Some(AiState {
+                supervisor,
+                store,
+                sessions,
+            });
+        }
+        Ok(guard)
+    }
+
+    async fn stop_runtime(&self) {
+        let mut guard = self.inner.lock().await;
+        if let Some(state) = guard.as_mut() {
+            state.supervisor.stop().await;
+        }
+        *guard = None;
+    }
+}
+
+impl Default for AppAi {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[async_trait]
+impl AppTrait for AppAi {
+    fn init(&self, req: &InitRequest) -> Result<()> {
+        let root = if req.storage_path.is_empty() {
+            RuntimePaths::default_root()
+        } else {
+            PathBuf::from(&req.storage_path).join("ai")
+        };
+        let paths = RuntimePaths::new(root).map_err(|e| anyhow!(e.to_string()))?;
+        let mut slot = self
+            .paths
+            .lock()
+            .map_err(|_| anyhow!("app-ai paths poisoned"))?;
+        *slot = Some(paths);
+        Ok(())
+    }
+
+    fn uninit(&self) -> Result<()> {
+        Ok(())
+    }
+
+    fn login(&self, _req: &LoginRequest) -> Result<()> {
+        Ok(())
+    }
+
+    fn logout(&self) -> Result<()> {
+        let this = self.clone();
+        tokio::spawn(async move {
+            this.stop_runtime().await;
+        });
+        Ok(())
+    }
+
+    async fn on_ffi_command(&self, command: i32, params: &[u8]) -> Result<(i32, Vec<u8>)> {
+        let command = match Command::try_from(command) {
+            Ok(cmd) => cmd,
+            Err(_) => return Ok(error_response("unknown AI command")),
+        };
+        let local_cmd = match local_cmd(command) {
+            Some(cmd) => cmd,
+            None => return Ok(error_response("not an AI local command")),
+        };
+        let request = match pb::AiLocalRequest::decode(params) {
+            Ok(req) => req,
+            Err(err) => return Ok(error_response(&format!("decode request: {err}"))),
+        };
+        if request.cmd != local_cmd as i32 {
+            return Ok(error_response("command/payload mismatch"));
+        }
+        let payload = request.payload;
+        match dispatch(self, local_cmd, payload).await {
+            Ok(bytes) => Ok(ok_response(bytes)),
+            Err(err) => Ok(error_response(&err.to_string())),
+        }
+    }
+
+    async fn on_net_command(&self, _source: i32, _command: i32, _params: &[u8]) -> Result<()> {
+        Err(anyhow!("app-ai has no net commands"))
+    }
+
+    fn on_event(&self, _event: Event, _params: &[u8]) {}
+
+    fn ffi_commands(&self) -> Vec<i32> {
+        AI_COMMANDS.iter().map(|cmd| *cmd as i32).collect()
+    }
+}
+
+impl BizAi for AppAi {}
+
+async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<Vec<u8>> {
+    match cmd {
+        pb::AiLocalCmd::AiLocalRuntimeStatus => {
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let status = pb::RuntimeStatus {
+                state: state.supervisor.status().as_str().to_string(),
+                version: state.supervisor.version().to_string(),
+                bin: state.supervisor.bin().display().to_string(),
+                error: match state.supervisor.status() {
+                    RuntimeStatus::Unavailable(e) | RuntimeStatus::Crashed(e) => e.clone(),
+                    _ => String::new(),
+                },
+            };
+            Ok(status.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSessionCreate => {
+            let req = pb::SessionCreateRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let workspace = PathBuf::from(&req.workspace_path);
+            let summary = state
+                .sessions
+                .create(
+                    state
+                        .supervisor
+                        .client_mut()
+                        .ok_or_else(|| anyhow!("runtime client missing"))?,
+                    &workspace,
+                    non_empty(&req.model),
+                    non_empty(&req.mode),
+                )
+                .await
+                .map_err(err)?;
+            Ok(summary_to_proto(&summary).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSessionList => {
+            let req = pb::SessionListRequest::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let sessions = state
+                .sessions
+                .list_for_workspace(&PathBuf::from(&req.workspace_path))
+                .map_err(err)?;
+            Ok(pb::SessionList {
+                sessions: sessions.iter().map(summary_to_proto).collect(),
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalPromptSend => {
+            let req = pb::PromptRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let client = state
+                .supervisor
+                .client_mut()
+                .ok_or_else(|| anyhow!("runtime client missing"))?;
+            let result = state
+                .sessions
+                .prompt(client, &req.session_id, &req.text)
+                .await
+                .map_err(err)?;
+            Ok(prompt_result(&result).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalPromptCancel => {
+            let req = pb::SessionRef::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .sessions
+                .cancel(
+                    state
+                        .supervisor
+                        .client_mut()
+                        .ok_or_else(|| anyhow!("runtime client missing"))?,
+                    &req.session_id,
+                )
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalSessionRename => {
+            let req = pb::SessionRenameRequest::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let summary = state
+                .sessions
+                .rename(&req.session_id, &req.title)
+                .map_err(err)?;
+            Ok(summary_to_proto(&summary).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSessionDelete => {
+            let req = pb::SessionRef::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .sessions
+                .delete(
+                    state
+                        .supervisor
+                        .client_mut()
+                        .ok_or_else(|| anyhow!("runtime client missing"))?,
+                    &req.session_id,
+                )
+                .await
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalSessionLoad => {
+            let req = pb::SessionLoadRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .sessions
+                .load(
+                    state
+                        .supervisor
+                        .client_mut()
+                        .ok_or_else(|| anyhow!("runtime client missing"))?,
+                    &req.session_id,
+                    &PathBuf::from(&req.workspace_path),
+                )
+                .await
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalSessionFork => {
+            let req = pb::SessionForkRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let summary = state
+                .sessions
+                .fork(
+                    state
+                        .supervisor
+                        .client_mut()
+                        .ok_or_else(|| anyhow!("runtime client missing"))?,
+                    &req.session_id,
+                    &PathBuf::from(&req.workspace_path),
+                )
+                .await
+                .map_err(err)?;
+            Ok(summary_to_proto(&summary).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalConfigSet => {
+            let req = pb::ConfigSet::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let client = state
+                .supervisor
+                .client_mut()
+                .ok_or_else(|| anyhow!("runtime client missing"))?;
+            if req.config_id == "mode" {
+                client.set_mode(&req.session_id, &req.value).await?;
+            } else {
+                client.set_model(&req.session_id, &req.value).await?;
+            }
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceOpen => {
+            let req = pb::Workspace::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let path = PathBuf::from(&req.path);
+            let workspace = state
+                .store
+                .upsert_workspace(
+                    &req.path,
+                    &if req.name.is_empty() {
+                        path.to_string_lossy().to_string()
+                    } else {
+                        req.name
+                    },
+                    None,
+                )
+                .map_err(err)?;
+            Ok(workspace.to_le_bytes().to_vec())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceList => {
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let workspaces = state.store.list_workspaces().map_err(err)?;
+            Ok(pb::WorkspaceList {
+                workspaces: workspaces
+                    .into_iter()
+                    .map(|w| pb::Workspace {
+                        path: w.path,
+                        name: w.name,
+                        last_opened_at: w.last_opened_at,
+                    })
+                    .collect(),
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalModelList => {
+            let catalog = ModelCatalog::builtin();
+            Ok(pb::ModelList {
+                models: catalog
+                    .models
+                    .into_iter()
+                    .map(|m| pb::ModelInfo {
+                        id: m.id,
+                        provider: m.provider,
+                        name: m.name,
+                        capabilities: m.capabilities,
+                    })
+                    .collect(),
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalHistorySearch => {
+            let req = pb::HistorySearchRequest::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let limit = if req.limit > 0 { req.limit as i64 } else { 50 };
+            let sessions = state.sessions.search(&req.query, limit).map_err(err)?;
+            Ok(pb::HistorySearchResult {
+                sessions: sessions.iter().map(summary_to_proto).collect(),
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalSessionExport => {
+            let req = pb::SessionExportRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let format = if req.format.is_empty() {
+                "markdown"
+            } else {
+                &req.format
+            };
+            let text = history::export_session(
+                state
+                    .supervisor
+                    .client_mut()
+                    .ok_or_else(|| anyhow!("runtime client missing"))?,
+                &state.sessions,
+                &req.session_id,
+                &PathBuf::from(&req.workspace_path),
+                format,
+            )
+            .await
+            .map_err(err)?;
+            Ok(text.into_bytes())
+        }
+        _ => Err(anyhow!("AI local command not implemented")),
+    }
+}
+
+const AI_COMMANDS: &[Command] = &[
+    Command::AiLocalRuntimeStatus,
+    Command::AiLocalRuntimeRestart,
+    Command::AiLocalRuntimeDiagnose,
+    Command::AiLocalSessionCreate,
+    Command::AiLocalSessionList,
+    Command::AiLocalSessionLoad,
+    Command::AiLocalSessionDelete,
+    Command::AiLocalSessionFork,
+    Command::AiLocalSessionRename,
+    Command::AiLocalPromptSend,
+    Command::AiLocalPromptCancel,
+    Command::AiLocalPermissionReply,
+    Command::AiLocalQuestionReply,
+    Command::AiLocalConfigGet,
+    Command::AiLocalConfigSet,
+    Command::AiLocalWorkspaceOpen,
+    Command::AiLocalWorkspaceList,
+    Command::AiLocalWorkspaceRecent,
+    Command::AiLocalModelList,
+    Command::AiLocalProviderTest,
+    Command::AiLocalSkillList,
+    Command::AiLocalSkillAdd,
+    Command::AiLocalSkillRemove,
+    Command::AiLocalSkillEnable,
+    Command::AiLocalAttachmentAdd,
+    Command::AiLocalAttachmentRemove,
+    Command::AiLocalHistorySearch,
+    Command::AiLocalSessionExport,
+];
+
+fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
+    Some(match command {
+        Command::AiLocalRuntimeStatus => pb::AiLocalCmd::AiLocalRuntimeStatus,
+        Command::AiLocalRuntimeRestart => pb::AiLocalCmd::AiLocalRuntimeRestart,
+        Command::AiLocalRuntimeDiagnose => pb::AiLocalCmd::AiLocalRuntimeDiagnose,
+        Command::AiLocalSessionCreate => pb::AiLocalCmd::AiLocalSessionCreate,
+        Command::AiLocalSessionList => pb::AiLocalCmd::AiLocalSessionList,
+        Command::AiLocalSessionLoad => pb::AiLocalCmd::AiLocalSessionLoad,
+        Command::AiLocalSessionDelete => pb::AiLocalCmd::AiLocalSessionDelete,
+        Command::AiLocalSessionFork => pb::AiLocalCmd::AiLocalSessionFork,
+        Command::AiLocalSessionRename => pb::AiLocalCmd::AiLocalSessionRename,
+        Command::AiLocalPromptSend => pb::AiLocalCmd::AiLocalPromptSend,
+        Command::AiLocalPromptCancel => pb::AiLocalCmd::AiLocalPromptCancel,
+        Command::AiLocalPermissionReply => pb::AiLocalCmd::AiLocalPermissionReply,
+        Command::AiLocalQuestionReply => pb::AiLocalCmd::AiLocalQuestionReply,
+        Command::AiLocalConfigGet => pb::AiLocalCmd::AiLocalConfigGet,
+        Command::AiLocalConfigSet => pb::AiLocalCmd::AiLocalConfigSet,
+        Command::AiLocalWorkspaceOpen => pb::AiLocalCmd::AiLocalWorkspaceOpen,
+        Command::AiLocalWorkspaceList => pb::AiLocalCmd::AiLocalWorkspaceList,
+        Command::AiLocalWorkspaceRecent => pb::AiLocalCmd::AiLocalWorkspaceRecent,
+        Command::AiLocalModelList => pb::AiLocalCmd::AiLocalModelList,
+        Command::AiLocalProviderTest => pb::AiLocalCmd::AiLocalProviderTest,
+        Command::AiLocalSkillList => pb::AiLocalCmd::AiLocalSkillList,
+        Command::AiLocalSkillAdd => pb::AiLocalCmd::AiLocalSkillAdd,
+        Command::AiLocalSkillRemove => pb::AiLocalCmd::AiLocalSkillRemove,
+        Command::AiLocalSkillEnable => pb::AiLocalCmd::AiLocalSkillEnable,
+        Command::AiLocalAttachmentAdd => pb::AiLocalCmd::AiLocalAttachmentAdd,
+        Command::AiLocalAttachmentRemove => pb::AiLocalCmd::AiLocalAttachmentRemove,
+        Command::AiLocalHistorySearch => pb::AiLocalCmd::AiLocalHistorySearch,
+        Command::AiLocalSessionExport => pb::AiLocalCmd::AiLocalSessionExport,
+        _ => return None,
+    })
+}
+
+fn summary_to_proto(summary: &SessionSummary) -> pb::SessionSummary {
+    pb::SessionSummary {
+        id: summary.id.clone(),
+        workspace_id: summary.workspace_id,
+        title: summary.title.clone(),
+        status: summary.status.clone(),
+        model: summary.model.clone().unwrap_or_default(),
+        mode: summary.mode.clone().unwrap_or_default(),
+        pinned: summary.pinned,
+        updated_at: summary.updated_at,
+    }
+}
+
+fn prompt_result(value: &serde_json::Value) -> pb::PromptResult {
+    let usage = value.get("usage").map(|usage| pb::Usage {
+        input_tokens: usage
+            .get("inputTokens")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        output_tokens: usage
+            .get("outputTokens")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        total_tokens: usage
+            .get("totalTokens")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        cost_amount: String::new(),
+        cost_currency: String::new(),
+    });
+    pb::PromptResult {
+        stop_reason: value
+            .get("stopReason")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        usage,
+    }
+}
+
+fn ok_response(payload: Vec<u8>) -> (i32, Vec<u8>) {
+    (
+        200,
+        pb::AiLocalResponse {
+            code: 0,
+            message: String::new(),
+            payload,
+        }
+        .encode_to_vec(),
+    )
+}
+
+fn error_response(message: &str) -> (i32, Vec<u8>) {
+    (
+        500,
+        pb::AiLocalResponse {
+            code: 500,
+            message: message.to_string(),
+            payload: Vec::new(),
+        }
+        .encode_to_vec(),
+    )
+}
+
+fn err(error: AiError) -> anyhow::Error {
+    anyhow!(error.to_string())
+}
+
+fn non_empty(value: &str) -> Option<&str> {
+    if value.is_empty() {
+        None
+    } else {
+        Some(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use prost::Message;
+
+    fn init_req(root: &std::path::Path) -> InitRequest {
+        InitRequest {
+            device_type: 1,
+            app_id: "test".into(),
+            app_version: "0.1.0".into(),
+            device_id: "m1-test".into(),
+            log_path: root.join("logs").display().to_string(),
+            storage_path: root.display().to_string(),
+            locale: "zh-CN".into(),
+            common_data_path: root.join("common").display().to_string(),
+        }
+    }
+
+    async fn call(ai: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> pb::AiLocalResponse {
+        let req = pb::AiLocalRequest {
+            cmd: cmd as i32,
+            payload,
+        };
+        let command = command_for(cmd);
+        let (code, bytes) = ai
+            .on_ffi_command(command as i32, &req.encode_to_vec())
+            .await
+            .unwrap();
+        assert_eq!(code, 200);
+        pb::AiLocalResponse::decode(bytes.as_slice()).unwrap()
+    }
+
+    fn command_for(cmd: pb::AiLocalCmd) -> Command {
+        match cmd {
+            pb::AiLocalCmd::AiLocalModelList => Command::AiLocalModelList,
+            pb::AiLocalCmd::AiLocalSessionCreate => Command::AiLocalSessionCreate,
+            pb::AiLocalCmd::AiLocalSessionList => Command::AiLocalSessionList,
+            pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
+            pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
+            _ => panic!("test command not mapped"),
+        }
+    }
+
+    #[tokio::test]
+    async fn ffi_model_list_without_runtime() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let response = call(&ai, pb::AiLocalCmd::AiLocalModelList, vec![]).await;
+        assert_eq!(response.code, 0);
+        let list = pb::ModelList::decode(response.payload.as_slice()).unwrap();
+        assert!(list
+            .models
+            .iter()
+            .any(|m| m.id == "opencode/deepseek-v4.1-flash-free"));
+    }
+
+    #[tokio::test]
+    async fn ffi_session_roundtrip_with_runtime() {
+        if std::env::var("M1_TEST_RUNTIME").is_err() {
+            return;
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let work = temp.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+
+        let create = pb::SessionCreateRequest {
+            workspace_path: work.display().to_string(),
+            model: "opencode/deepseek-v4.1-flash-free".into(),
+            mode: "build".into(),
+        };
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSessionCreate,
+            create.encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let summary = pb::SessionSummary::decode(response.payload.as_slice()).unwrap();
+        assert!(!summary.id.is_empty());
+
+        let prompt = pb::PromptRequest {
+            session_id: summary.id.clone(),
+            text: "Reply with exactly: FFI_OK".into(),
+            attachments: vec![],
+        };
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalPromptSend,
+            prompt.encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let result = pb::PromptResult::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(result.stop_reason, "end_turn");
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSessionList,
+            pb::SessionListRequest {
+                workspace_path: work.display().to_string(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let list = pb::SessionList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.sessions.len(), 1);
+    }
+}

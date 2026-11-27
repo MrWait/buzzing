@@ -86,6 +86,20 @@ message SessionCreateRequest {
   string mode = 3;
 }
 
+message SessionListRequest {
+  string workspace_path = 1;
+}
+
+message SessionLoadRequest {
+  string session_id = 1;
+  string workspace_path = 2;
+}
+
+message SessionForkRequest {
+  string session_id = 1;
+  string workspace_path = 2;
+}
+
 message SessionRef {
   string session_id = 1;
 }
@@ -190,6 +204,7 @@ message HistorySearchResult {
 message SessionExportRequest {
   string session_id = 1;
   string format = 2;       // markdown | json
+  string workspace_path = 3;
 }
 
 message AiLocalEvent {

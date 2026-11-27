@@ -31,6 +31,7 @@ proto = { workspace = true }
 service = { workspace = true }
 
 app-account = { workspace = true }
+app-ai = { workspace = true }
 app-chat = { workspace = true }
 app-common = { workspace = true }
 app-ffi = { workspace = true }

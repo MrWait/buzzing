@@ -4,6 +4,7 @@ use std::sync::{Arc, OnceLock};
 use tracing::{debug, info, instrument};
 
 use app_account::AppAccount;
+use app_ai::AppAi;
 use app_calendar::AppCalendar;
 use app_chat::AppChat;
 use app_common::AppCommon;
@@ -20,7 +21,7 @@ use service::{
 };
 use service::{AppTrait, BizHub, InitRequest, LoginRequest, UnionClientConfig};
 use service::{
-    BizAccount, BizCalendar, BizChat, BizCommon, BizFfi, BizMeeting, BizNetwork, BizOffice,
+    BizAccount, BizAi, BizCalendar, BizChat, BizCommon, BizFfi, BizMeeting, BizNetwork, BizOffice,
     BizTodo,
 };
 
@@ -80,6 +81,7 @@ pub fn init_sdk(param: &[u8], tpy: FfiType) -> i32 {
     let meeting = Box::new(AppMeeting::new());
     let office = Box::new(AppOffice::new());
     let todo = Box::new(AppTodo::new());
+    let ai = Box::new(AppAi::new());
 
     let app = BizHub {
         app_account: Arc::new(account.clone() as Box<dyn AppTrait>),
@@ -90,6 +92,7 @@ pub fn init_sdk(param: &[u8], tpy: FfiType) -> i32 {
         app_calendar: Arc::new(calendar.clone() as Box<dyn AppTrait>),
         app_meeting: Arc::new(meeting.clone() as Box<dyn AppTrait>),
         app_office: Arc::new(office.clone() as Box<dyn AppTrait>),
+        app_ai: Arc::new(ai.clone() as Box<dyn AppTrait>),
 
         ffi_handlers: dashmap::DashMap::new(),
         net_handlers: dashmap::DashMap::new(),
@@ -103,6 +106,7 @@ pub fn init_sdk(param: &[u8], tpy: FfiType) -> i32 {
         meeting: Arc::new(meeting.clone() as Box<dyn BizMeeting>),
         office: Arc::new(office.clone() as Box<dyn BizOffice>),
         todo: Arc::new(todo.clone() as Box<dyn BizTodo>),
+        ai: Arc::new(ai.clone() as Box<dyn BizAi>),
     };
 
     BizHub::set(app);
@@ -113,6 +117,7 @@ pub fn init_sdk(param: &[u8], tpy: FfiType) -> i32 {
         let _ = app.network.init(&req);
         let _ = app.chat.init(&req);
         let _ = app.common.init(&req);
+        let _ = app.app_ai.init(&req);
     }
 
     return 0;

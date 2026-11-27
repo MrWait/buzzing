@@ -231,4 +231,35 @@ enum Command {
     // Mentions
     OFFICE_MENTION_USERS     = 2052;
     OFFICE_MENTION_DOCS      = 2053;
+
+    // AI local FFI (2100-2199). Client/SDK only; not routed to the server.
+    // Kept separate from the future server-side AI command segment (1900-1999).
+    AI_LOCAL_RUNTIME_STATUS      = 2100;
+    AI_LOCAL_RUNTIME_RESTART     = 2101;
+    AI_LOCAL_RUNTIME_DIAGNOSE    = 2102;
+    AI_LOCAL_SESSION_CREATE      = 2110;
+    AI_LOCAL_SESSION_LIST        = 2111;
+    AI_LOCAL_SESSION_LOAD        = 2112;
+    AI_LOCAL_SESSION_DELETE      = 2113;
+    AI_LOCAL_SESSION_FORK        = 2114;
+    AI_LOCAL_SESSION_RENAME      = 2115;
+    AI_LOCAL_PROMPT_SEND         = 2120;
+    AI_LOCAL_PROMPT_CANCEL       = 2121;
+    AI_LOCAL_PERMISSION_REPLY    = 2130;
+    AI_LOCAL_QUESTION_REPLY      = 2131;
+    AI_LOCAL_CONFIG_GET          = 2140;
+    AI_LOCAL_CONFIG_SET          = 2141;
+    AI_LOCAL_WORKSPACE_OPEN      = 2150;
+    AI_LOCAL_WORKSPACE_LIST      = 2151;
+    AI_LOCAL_WORKSPACE_RECENT    = 2152;
+    AI_LOCAL_MODEL_LIST          = 2160;
+    AI_LOCAL_PROVIDER_TEST       = 2161;
+    AI_LOCAL_SKILL_LIST          = 2170;
+    AI_LOCAL_SKILL_ADD           = 2171;
+    AI_LOCAL_SKILL_REMOVE        = 2172;
+    AI_LOCAL_SKILL_ENABLE        = 2173;
+    AI_LOCAL_ATTACHMENT_ADD      = 2180;
+    AI_LOCAL_ATTACHMENT_REMOVE   = 2181;
+    AI_LOCAL_HISTORY_SEARCH      = 2190;
+    AI_LOCAL_SESSION_EXPORT      = 2191;
 }
