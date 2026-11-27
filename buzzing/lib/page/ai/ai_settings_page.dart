@@ -20,6 +20,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
   late final AiService _ai;
   RuntimeStatus? _status;
   List<ProviderInfo> _providers = const [];
+  PermissionPolicy? _policy;
   bool _busy = false;
   String? _error;
 
@@ -39,10 +40,12 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
     try {
       final status = await _ai.runtimeStatus();
       final providers = await _ai.providerList();
+      final policy = await _ai.permissionGet();
       if (!mounted) return;
       setState(() {
         _status = status;
         _providers = providers.providers;
+        _policy = policy;
       });
     } catch (e) {
       if (!mounted) return;
@@ -64,6 +67,22 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       setState(() => _status = status);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.aiRuntimeRestarted)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _savePermissions(PermissionPolicy policy) async {
+    setState(() => _busy = true);
+    try {
+      await _ai.permissionSet(policy);
+      if (!mounted) return;
+      setState(() => _policy = policy);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiPermSaved)));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
@@ -329,6 +348,61 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
               ),
             ),
           ),
+          if (_policy != null)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(t.aiPermissions, style: tt.titleMedium),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.aiPermHint,
+                            style: tt.bodySmall?.copyWith(color: cs.outline),
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _savePermissions(_policy!),
+                          child: Text(t.save),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _permRow(
+                      t.aiPermEdit,
+                      _policy!.edit,
+                      (value) =>
+                          setState(() => _policy = _copyPolicy(edit: value)),
+                    ),
+                    _permRow(
+                      t.aiPermShell,
+                      _policy!.shell,
+                      (value) =>
+                          setState(() => _policy = _copyPolicy(shell: value)),
+                    ),
+                    _permRow(
+                      t.aiPermExternal,
+                      _policy!.externalDirectory,
+                      (value) => setState(
+                        () => _policy = _copyPolicy(externalDirectory: value),
+                      ),
+                    ),
+                    _permRow(
+                      t.aiPermReadEnv,
+                      _policy!.readEnv,
+                      (value) =>
+                          setState(() => _policy = _copyPolicy(readEnv: value)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
             child: Row(
@@ -399,6 +473,54 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                   ),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+
+  PermissionPolicy _copyPolicy({
+    String? edit,
+    String? shell,
+    String? externalDirectory,
+    String? readEnv,
+  }) {
+    final base = _policy ?? PermissionPolicy.create();
+    return PermissionPolicy.create()
+      ..edit = edit ?? base.edit
+      ..shell = shell ?? base.shell
+      ..externalDirectory = externalDirectory ?? base.externalDirectory
+      ..readEnv = readEnv ?? base.readEnv;
+  }
+
+  String _permLabel(String value) {
+    return switch (value) {
+      'allow' => t.aiPermAllow,
+      'deny' => t.aiPermDeny,
+      _ => t.aiPermAsk,
+    };
+  }
+
+  Widget _permRow(String label, String value, ValueChanged<String> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(width: 160, child: Text(label)),
+          DropdownButton<String>(
+            value: const {'allow', 'ask', 'deny'}.contains(value)
+                ? value
+                : 'ask',
+            items: [
+              for (final effect in const ['allow', 'ask', 'deny'])
+                DropdownMenuItem(
+                  value: effect,
+                  child: Text(_permLabel(effect)),
+                ),
+            ],
+            onChanged: (next) {
+              if (next != null) onChanged(next);
+            },
+          ),
         ],
       ),
     );

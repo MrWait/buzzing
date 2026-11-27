@@ -2477,6 +2477,36 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'File too large'
 	String get aiFileTooLarge => 'File too large';
+
+	/// en: 'Permissions'
+	String get aiPermissions => 'Permissions';
+
+	/// en: 'Edit files'
+	String get aiPermEdit => 'Edit files';
+
+	/// en: 'Shell commands'
+	String get aiPermShell => 'Shell commands';
+
+	/// en: 'Outside workspace'
+	String get aiPermExternal => 'Outside workspace';
+
+	/// en: 'Read .env'
+	String get aiPermReadEnv => 'Read .env';
+
+	/// en: 'Allow'
+	String get aiPermAllow => 'Allow';
+
+	/// en: 'Ask'
+	String get aiPermAsk => 'Ask';
+
+	/// en: 'Deny'
+	String get aiPermDeny => 'Deny';
+
+	/// en: 'Permission policy saved. Restart the runtime to apply.'
+	String get aiPermSaved => 'Permission policy saved. Restart the runtime to apply.';
+
+	/// en: 'High-risk commands (rm -rf / sudo / force push) are always denied.'
+	String get aiPermHint => 'High-risk commands (rm -rf / sudo / force push) are always denied.';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3301,6 +3331,16 @@ extension on Translations {
 			'aiEmptyDir' => 'Empty folder',
 			'aiParent' => 'Up',
 			'aiFileTooLarge' => 'File too large',
+			'aiPermissions' => 'Permissions',
+			'aiPermEdit' => 'Edit files',
+			'aiPermShell' => 'Shell commands',
+			'aiPermExternal' => 'Outside workspace',
+			'aiPermReadEnv' => 'Read .env',
+			'aiPermAllow' => 'Allow',
+			'aiPermAsk' => 'Ask',
+			'aiPermDeny' => 'Deny',
+			'aiPermSaved' => 'Permission policy saved. Restart the runtime to apply.',
+			'aiPermHint' => 'High-risk commands (rm -rf / sudo / force push) are always denied.',
 			_ => null,
 		};
 	}

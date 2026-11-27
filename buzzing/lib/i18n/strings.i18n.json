@@ -810,5 +810,15 @@
   "aiFiles": "Workspace files",
   "aiEmptyDir": "Empty folder",
   "aiParent": "Up",
-  "aiFileTooLarge": "File too large"
+  "aiFileTooLarge": "File too large",
+  "aiPermissions": "Permissions",
+  "aiPermEdit": "Edit files",
+  "aiPermShell": "Shell commands",
+  "aiPermExternal": "Outside workspace",
+  "aiPermReadEnv": "Read .env",
+  "aiPermAllow": "Allow",
+  "aiPermAsk": "Ask",
+  "aiPermDeny": "Deny",
+  "aiPermSaved": "Permission policy saved. Restart the runtime to apply.",
+  "aiPermHint": "High-risk commands (rm -rf / sudo / force push) are always denied."
 }

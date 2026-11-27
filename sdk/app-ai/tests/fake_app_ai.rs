@@ -18,6 +18,8 @@ async fn call(ai: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> pb::AiLocalR
         pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
         pb::AiLocalCmd::AiLocalConfigGet => Command::AiLocalConfigGet,
         pb::AiLocalCmd::AiLocalRuntimeDiagnose => Command::AiLocalRuntimeDiagnose,
+        pb::AiLocalCmd::AiLocalPermissionGet => Command::AiLocalPermissionGet,
+        pb::AiLocalCmd::AiLocalPermissionSet => Command::AiLocalPermissionSet,
         other => panic!("command not mapped in test: {other:?}"),
     };
     let (code, bytes) = ai

@@ -1,4 +1,5 @@
 use crate::acp::PermissionPending;
+use crate::config::PermissionPolicy;
 use crate::error::AiError;
 use crate::event::{AcpEvent, EventMapper};
 use crate::history;
@@ -88,6 +89,8 @@ impl AppAi {
             let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
             let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
             let store = AiStore::open(&paths)?;
+            let policy = load_permission_policy(&store)?;
+            crate::config::write_permissions(&paths, &policy)?;
             tokio::spawn(event_pump(
                 event_rx,
                 store.clone(),
@@ -806,6 +809,49 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             }
             .encode_to_vec())
         }
+        pb::AiLocalCmd::AiLocalPermissionGet => {
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let policy = load_permission_policy(&state.store).map_err(err)?;
+            Ok(pb::PermissionPolicy {
+                edit: policy.edit,
+                shell: policy.shell,
+                external_directory: policy.external_directory,
+                read_env: policy.read_env,
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalPermissionSet => {
+            let req = pb::PermissionPolicy::decode(payload.as_slice())?;
+            let policy = PermissionPolicy {
+                edit: req.edit,
+                shell: req.shell,
+                external_directory: req.external_directory,
+                read_env: req.read_env,
+            };
+            policy.validate().map_err(err)?;
+            let paths = app.runtime_paths().map_err(err)?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .store
+                .set_setting("permission.edit", &policy.edit)
+                .map_err(err)?;
+            state
+                .store
+                .set_setting("permission.shell", &policy.shell)
+                .map_err(err)?;
+            state
+                .store
+                .set_setting("permission.external_directory", &policy.external_directory)
+                .map_err(err)?;
+            state
+                .store
+                .set_setting("permission.read_env", &policy.read_env)
+                .map_err(err)?;
+            crate::config::write_permissions(&paths, &policy).map_err(err)?;
+            Ok(Vec::new())
+        }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
             let skills =
@@ -861,6 +907,8 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalQuestionReply,
     Command::AiLocalConfigGet,
     Command::AiLocalConfigSet,
+    Command::AiLocalPermissionGet,
+    Command::AiLocalPermissionSet,
     Command::AiLocalWorkspaceOpen,
     Command::AiLocalWorkspaceList,
     Command::AiLocalWorkspaceRecent,
@@ -899,6 +947,8 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalQuestionReply => pb::AiLocalCmd::AiLocalQuestionReply,
         Command::AiLocalConfigGet => pb::AiLocalCmd::AiLocalConfigGet,
         Command::AiLocalConfigSet => pb::AiLocalCmd::AiLocalConfigSet,
+        Command::AiLocalPermissionGet => pb::AiLocalCmd::AiLocalPermissionGet,
+        Command::AiLocalPermissionSet => pb::AiLocalCmd::AiLocalPermissionSet,
         Command::AiLocalWorkspaceOpen => pb::AiLocalCmd::AiLocalWorkspaceOpen,
         Command::AiLocalWorkspaceList => pb::AiLocalCmd::AiLocalWorkspaceList,
         Command::AiLocalWorkspaceRecent => pb::AiLocalCmd::AiLocalWorkspaceRecent,
@@ -981,6 +1031,27 @@ fn to_local_event(event: &AcpEvent) -> pb::AiLocalEvent {
         session_id: session_id.clone(),
         payload_json: serde_json::to_string(event).unwrap_or_default(),
     }
+}
+
+fn load_permission_policy(store: &AiStore) -> std::result::Result<PermissionPolicy, AiError> {
+    let defaults = PermissionPolicy::default();
+    let get = |key: &str, default: &str| -> String {
+        store
+            .get_setting(key)
+            .ok()
+            .flatten()
+            .filter(|value| PermissionPolicy::is_valid_effect(value))
+            .unwrap_or_else(|| default.to_string())
+    };
+    Ok(PermissionPolicy {
+        edit: get("permission.edit", &defaults.edit),
+        shell: get("permission.shell", &defaults.shell),
+        external_directory: get(
+            "permission.external_directory",
+            &defaults.external_directory,
+        ),
+        read_env: get("permission.read_env", &defaults.read_env),
+    })
 }
 
 fn provider_to_proto(provider: &ProviderConfig, has_key: bool) -> pb::ProviderInfo {
@@ -1110,6 +1181,8 @@ mod tests {
             pb::AiLocalCmd::AiLocalSessionList => Command::AiLocalSessionList,
             pb::AiLocalCmd::AiLocalSessionPin => Command::AiLocalSessionPin,
             pb::AiLocalCmd::AiLocalConfigGet => Command::AiLocalConfigGet,
+            pb::AiLocalCmd::AiLocalPermissionGet => Command::AiLocalPermissionGet,
+            pb::AiLocalCmd::AiLocalPermissionSet => Command::AiLocalPermissionSet,
             pb::AiLocalCmd::AiLocalRuntimeDiagnose => Command::AiLocalRuntimeDiagnose,
             pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
             pb::AiLocalCmd::AiLocalAttachmentAdd => Command::AiLocalAttachmentAdd,

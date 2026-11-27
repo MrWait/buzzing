@@ -850,6 +850,16 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiEmptyDir => '空目录';
 	@override String get aiParent => '上级';
 	@override String get aiFileTooLarge => '文件过大';
+	@override String get aiPermissions => '权限策略';
+	@override String get aiPermEdit => '编辑文件';
+	@override String get aiPermShell => 'Shell 命令';
+	@override String get aiPermExternal => '访问工作区外';
+	@override String get aiPermReadEnv => '读取 .env';
+	@override String get aiPermAllow => '允许';
+	@override String get aiPermAsk => '询问';
+	@override String get aiPermDeny => '拒绝';
+	@override String get aiPermSaved => '权限策略已保存，重启运行时后生效';
+	@override String get aiPermHint => '高风险命令（rm -rf / sudo / force push）始终拒绝。';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1674,6 +1684,16 @@ extension on TranslationsZh {
 			'aiEmptyDir' => '空目录',
 			'aiParent' => '上级',
 			'aiFileTooLarge' => '文件过大',
+			'aiPermissions' => '权限策略',
+			'aiPermEdit' => '编辑文件',
+			'aiPermShell' => 'Shell 命令',
+			'aiPermExternal' => '访问工作区外',
+			'aiPermReadEnv' => '读取 .env',
+			'aiPermAllow' => '允许',
+			'aiPermAsk' => '询问',
+			'aiPermDeny' => '拒绝',
+			'aiPermSaved' => '权限策略已保存，重启运行时后生效',
+			'aiPermHint' => '高风险命令（rm -rf / sudo / force push）始终拒绝。',
 			_ => null,
 		};
 	}

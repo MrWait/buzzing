@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:buzzing/controller/sdk_controller.dart';
 import 'package:buzzing/i18n/strings.g.dart';
@@ -260,6 +259,18 @@ class AiService {
       ..configId = configId
       ..value = value;
     await _invoke(AiLocalCmd.AI_LOCAL_CONFIG_SET, request);
+  }
+
+  Future<PermissionPolicy> permissionGet() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_PERMISSION_GET,
+      PermissionPolicy.create(),
+    );
+    return PermissionPolicy.fromBuffer(bytes);
+  }
+
+  Future<void> permissionSet(PermissionPolicy policy) async {
+    await _invoke(AiLocalCmd.AI_LOCAL_PERMISSION_SET, policy);
   }
 
   Future<String> runtimeDiagnose() async {

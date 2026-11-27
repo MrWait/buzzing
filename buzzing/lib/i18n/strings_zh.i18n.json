@@ -810,5 +810,15 @@
   "aiFiles": "工作区文件",
   "aiEmptyDir": "空目录",
   "aiParent": "上级",
-  "aiFileTooLarge": "文件过大"
+  "aiFileTooLarge": "文件过大",
+  "aiPermissions": "权限策略",
+  "aiPermEdit": "编辑文件",
+  "aiPermShell": "Shell 命令",
+  "aiPermExternal": "访问工作区外",
+  "aiPermReadEnv": "读取 .env",
+  "aiPermAllow": "允许",
+  "aiPermAsk": "询问",
+  "aiPermDeny": "拒绝",
+  "aiPermSaved": "权限策略已保存，重启运行时后生效",
+  "aiPermHint": "高风险命令（rm -rf / sudo / force push）始终拒绝。"
 }

@@ -76,6 +76,15 @@ class _FakeAiService extends AiService {
   }
 
   @override
+  Future<PermissionPolicy> permissionGet() async {
+    return PermissionPolicy.create()
+      ..edit = 'allow'
+      ..shell = 'ask'
+      ..externalDirectory = 'ask'
+      ..readEnv = 'ask';
+  }
+
+  @override
   Future<RuntimeStatus> runtimeStatus() async {
     return RuntimeStatus.create()
       ..state = 'ready'
@@ -206,6 +215,10 @@ void main() {
 
     expect(find.text('ready'), findsOneWidget);
     expect(find.text('fake-1.0'), findsOneWidget);
+    expect(find.text(t.aiPermissions), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
     expect(find.text('Company AI'), findsOneWidget);
     expect(find.textContaining('company'), findsOneWidget);
   });

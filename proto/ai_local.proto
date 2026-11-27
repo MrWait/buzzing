@@ -28,6 +28,8 @@ enum AiLocalCmd {
 
   AI_LOCAL_CONFIG_GET = 140;
   AI_LOCAL_CONFIG_SET = 141;
+  AI_LOCAL_PERMISSION_GET = 142;
+  AI_LOCAL_PERMISSION_SET = 143;
 
   AI_LOCAL_WORKSPACE_OPEN = 150;
   AI_LOCAL_WORKSPACE_LIST = 151;
@@ -177,6 +179,13 @@ message ConfigSet {
   string session_id = 1;
   string config_id = 2;
   string value = 3;
+}
+
+message PermissionPolicy {
+  string edit = 1;
+  string shell = 2;
+  string external_directory = 3;
+  string read_env = 4;
 }
 
 message ConfigResult {
