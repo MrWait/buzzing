@@ -2,7 +2,9 @@ use crate::acp::PermissionPending;
 use crate::error::AiError;
 use crate::event::{AcpEvent, EventMapper};
 use crate::history;
-use crate::model::ModelCatalog;
+use crate::keychain::KeychainStore;
+use crate::model::{ModelCatalog, ModelInfo};
+use crate::provider::{remove_provider_config, ProviderConfig, ProviderRegistry};
 use crate::runtime::{RuntimePaths, RuntimeStatus};
 use crate::session::{SessionManager, SessionSummary};
 use crate::store::AiStore;
@@ -45,20 +47,36 @@ impl AppAi {
         }
     }
 
-    async fn ensure_state(&self) -> std::result::Result<MutexGuard<'_, Option<AiState>>, AiError> {
-        let paths = self
-            .paths
+    fn runtime_paths(&self) -> std::result::Result<RuntimePaths, AiError> {
+        self.paths
             .lock()
             .map_err(|_| AiError::Storage("app-ai paths poisoned".into()))?
             .clone()
-            .ok_or_else(|| AiError::Storage("app-ai not initialized".into()))?;
+            .ok_or_else(|| AiError::Storage("app-ai not initialized".into()))
+    }
+
+    async fn ensure_state(&self) -> std::result::Result<MutexGuard<'_, Option<AiState>>, AiError> {
+        let paths = self.runtime_paths()?;
         let mut guard = self.inner.lock().await;
         if guard.is_none() {
+            // Rebuild the BYOK provider config and child env on every start so
+            // settings changes take effect after a runtime restart.
+            let registry = ProviderRegistry::load(&paths).unwrap_or_default();
+            let keychain = KeychainStore::new();
+            let mut extra_env = Vec::new();
+            for provider in &registry.providers {
+                if let Ok(Some(secret)) = provider.load_key(&keychain) {
+                    extra_env.extend(provider.env(&secret));
+                }
+                if let Err(err) = provider.write(&paths) {
+                    tracing::warn!(provider = %provider.id, error = %err, "write provider config failed");
+                }
+            }
             let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
             let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
             tokio::spawn(event_pump(event_rx));
             supervisor
-                .start_with_events(Vec::new(), Some(event_tx))
+                .start_with_events(extra_env, Some(event_tx))
                 .await?;
             if let Some(client) = supervisor.client() {
                 *self.cancel.lock().unwrap() = Some(client.cancel_handle());
@@ -174,6 +192,10 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 },
             };
             Ok(status.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalRuntimeRestart => {
+            app.stop_runtime().await;
+            Ok(Vec::new())
         }
         pb::AiLocalCmd::AiLocalSessionCreate => {
             let req = pb::SessionCreateRequest::decode(payload.as_slice())?;
@@ -374,10 +396,13 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             .encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalModelList => {
-            let catalog = ModelCatalog::builtin();
+            let builtin = ModelCatalog::builtin();
+            let registry =
+                ProviderRegistry::load(&app.runtime_paths().map_err(err)?).unwrap_or_default();
+            let mut models = builtin.models;
+            models.extend(registry.models());
             Ok(pb::ModelList {
-                models: catalog
-                    .models
+                models: models
                     .into_iter()
                     .map(|m| pb::ModelInfo {
                         id: m.id,
@@ -423,6 +448,120 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             .map_err(err)?;
             Ok(text.into_bytes())
         }
+        pb::AiLocalCmd::AiLocalProviderList => {
+            let paths = app.runtime_paths().map_err(err)?;
+            let registry = ProviderRegistry::load(&paths).map_err(err)?;
+            let keychain = KeychainStore::new();
+            let providers = registry
+                .providers
+                .iter()
+                .map(|p| {
+                    let has_key = p.load_key(&keychain).ok().flatten().is_some();
+                    provider_to_proto(p, has_key)
+                })
+                .collect();
+            Ok(pb::ProviderList { providers }.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalProviderSet => {
+            let req = pb::ProviderSetRequest::decode(payload.as_slice())?;
+            if req.id.trim().is_empty() || req.base_url.trim().is_empty() {
+                return Err(anyhow!("provider id and base_url are required"));
+            }
+            let mut models = Vec::new();
+            for id in &req.models {
+                let id = id.trim();
+                if id.is_empty() {
+                    continue;
+                }
+                let short = id.split_once('/').map(|(_, v)| v).unwrap_or(id);
+                models.push(ModelInfo {
+                    id: format!("{}/{}", req.id, short),
+                    provider: req.id.clone(),
+                    name: short.to_string(),
+                    capabilities: vec!["text".into(), "tool".into()],
+                    default: false,
+                });
+            }
+            let name = if req.name.trim().is_empty() {
+                req.id.clone()
+            } else {
+                req.name.clone()
+            };
+            let provider = ProviderConfig::openai_compatible(
+                req.id.clone(),
+                name,
+                req.base_url.trim(),
+                models,
+            );
+            let paths = app.runtime_paths().map_err(err)?;
+            let keychain = KeychainStore::new();
+            if !req.api_key.is_empty() {
+                provider.store_key(&keychain, &req.api_key).map_err(err)?;
+            }
+            provider.write(&paths).map_err(err)?;
+            let mut registry = ProviderRegistry::load(&paths).map_err(err)?;
+            registry.upsert(provider.clone());
+            registry.save(&paths).map_err(err)?;
+            let has_key = provider.load_key(&keychain).ok().flatten().is_some();
+            Ok(provider_to_proto(&provider, has_key).encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalProviderDelete => {
+            let req = pb::ProviderRef::decode(payload.as_slice())?;
+            let paths = app.runtime_paths().map_err(err)?;
+            let mut registry = ProviderRegistry::load(&paths).map_err(err)?;
+            if let Some(provider) = registry.remove(&req.id) {
+                let keychain = KeychainStore::new();
+                provider.delete_key(&keychain).map_err(err)?;
+            }
+            registry.save(&paths).map_err(err)?;
+            remove_provider_config(&paths, &req.id).map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalProviderTest => {
+            let req = pb::ProviderRef::decode(payload.as_slice())?;
+            let paths = app.runtime_paths().map_err(err)?;
+            let registry = ProviderRegistry::load(&paths).map_err(err)?;
+            let provider = registry
+                .get(&req.id)
+                .ok_or_else(|| anyhow!("provider not found"))?;
+            let keychain = KeychainStore::new();
+            let secret = provider.load_key(&keychain).map_err(err)?;
+            let url = format!("{}/models", provider.base_url.trim_end_matches('/'));
+            let client = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(8))
+                .build()
+                .map_err(|e| anyhow!("http client: {e}"))?;
+            let mut request = client.get(&url);
+            if let Some(secret) = secret.as_deref() {
+                request = request.bearer_auth(secret);
+            }
+            let result = match request.send().await {
+                Ok(response) => {
+                    let status = response.status().as_u16();
+                    let body = response.text().await.unwrap_or_default();
+                    if (200..300).contains(&status) {
+                        pb::ProviderTestResult {
+                            ok: true,
+                            status: status as i32,
+                            message: format!("HTTP {status}"),
+                        }
+                    } else {
+                        let error = crate::provider::classify_error(status, &body);
+                        pb::ProviderTestResult {
+                            ok: false,
+                            status: status as i32,
+                            message: format!("{}: {error}", error.code()),
+                        }
+                    }
+                }
+                Err(err) => pb::ProviderTestResult {
+                    ok: false,
+                    status: 0,
+                    message: err.to_string(),
+                },
+            };
+            Ok(result.encode_to_vec())
+        }
         _ => Err(anyhow!("AI local command not implemented")),
     }
 }
@@ -448,6 +587,9 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalWorkspaceRecent,
     Command::AiLocalModelList,
     Command::AiLocalProviderTest,
+    Command::AiLocalProviderList,
+    Command::AiLocalProviderSet,
+    Command::AiLocalProviderDelete,
     Command::AiLocalSkillList,
     Command::AiLocalSkillAdd,
     Command::AiLocalSkillRemove,
@@ -480,6 +622,9 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalWorkspaceRecent => pb::AiLocalCmd::AiLocalWorkspaceRecent,
         Command::AiLocalModelList => pb::AiLocalCmd::AiLocalModelList,
         Command::AiLocalProviderTest => pb::AiLocalCmd::AiLocalProviderTest,
+        Command::AiLocalProviderList => pb::AiLocalCmd::AiLocalProviderList,
+        Command::AiLocalProviderSet => pb::AiLocalCmd::AiLocalProviderSet,
+        Command::AiLocalProviderDelete => pb::AiLocalCmd::AiLocalProviderDelete,
         Command::AiLocalSkillList => pb::AiLocalCmd::AiLocalSkillList,
         Command::AiLocalSkillAdd => pb::AiLocalCmd::AiLocalSkillAdd,
         Command::AiLocalSkillRemove => pb::AiLocalCmd::AiLocalSkillRemove,
@@ -525,6 +670,17 @@ fn to_local_event(event: &AcpEvent) -> pb::AiLocalEvent {
         event_type: event_type.to_string(),
         session_id: session_id.clone(),
         payload_json: serde_json::to_string(event).unwrap_or_default(),
+    }
+}
+
+fn provider_to_proto(provider: &ProviderConfig, has_key: bool) -> pb::ProviderInfo {
+    pb::ProviderInfo {
+        id: provider.id.clone(),
+        name: provider.name.clone(),
+        base_url: provider.base_url.clone(),
+        has_key,
+        models: provider.models.iter().map(|m| m.id.clone()).collect(),
+        npm: provider.npm.clone(),
     }
 }
 
@@ -644,6 +800,9 @@ mod tests {
             pb::AiLocalCmd::AiLocalSessionList => Command::AiLocalSessionList,
             pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
+            pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
+            pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
+            pb::AiLocalCmd::AiLocalProviderDelete => Command::AiLocalProviderDelete,
             _ => panic!("test command not mapped"),
         }
     }
@@ -659,6 +818,56 @@ mod tests {
         assert_eq!(local.event_type, "agent_message_chunk");
         assert_eq!(local.session_id, "ses_1");
         assert!(local.payload_json.contains("hello"));
+    }
+
+    #[tokio::test]
+    async fn ffi_provider_registry_roundtrip() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+
+        let set = pb::ProviderSetRequest {
+            id: "company".into(),
+            name: "Company AI".into(),
+            base_url: "https://ai.example/v1".into(),
+            api_key: String::new(),
+            models: vec!["model-a".into()],
+        };
+        let response = call(&ai, pb::AiLocalCmd::AiLocalProviderSet, set.encode_to_vec()).await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let info = pb::ProviderInfo::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(info.id, "company");
+        assert_eq!(info.models, vec!["company/model-a"]);
+        assert!(!info.has_key);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalProviderList,
+            pb::ProviderList::default().encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let list = pb::ProviderList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(list.providers.len(), 1);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalProviderDelete,
+            pb::ProviderRef {
+                id: "company".into(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalProviderList,
+            pb::ProviderList::default().encode_to_vec(),
+        )
+        .await;
+        let list = pb::ProviderList::decode(response.payload.as_slice()).unwrap();
+        assert!(list.providers.is_empty());
     }
 
     #[tokio::test]

@@ -64,6 +64,11 @@ impl RuntimePaths {
         }
     }
 
+    /// BYOK provider metadata (no secrets).
+    pub fn providers_file(&self) -> PathBuf {
+        self.root.join("providers.json")
+    }
+
     pub fn ensure_dirs(&self) -> AiResult<()> {
         for dir in [
             &self.root,

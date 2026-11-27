@@ -19,6 +19,7 @@ base-db = { workspace = true }
 keyring = "4"
 prost = { workspace = true }
 proto = { workspace = true }
+reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 service = { workspace = true }

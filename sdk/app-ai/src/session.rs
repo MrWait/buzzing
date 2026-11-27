@@ -382,4 +382,95 @@ mod tests {
 
         supervisor.stop().await;
     }
+
+    #[tokio::test]
+    async fn load_fork_and_cancel_with_runtime() {
+        if std::env::var("M1_TEST_RUNTIME").is_err() {
+            return;
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        let work = temp.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let store = AiStore::open(&paths).unwrap();
+        let manager = SessionManager::new(store);
+
+        let mut supervisor = RuntimeSupervisor::new(paths).unwrap();
+        supervisor.start().await.unwrap();
+        let client = supervisor.client_mut().unwrap();
+
+        let summary = manager
+            .create(
+                client,
+                &work,
+                Some("opencode/deepseek-v4.1-flash-free"),
+                Some("build"),
+            )
+            .await
+            .unwrap();
+        let prompt = manager
+            .prompt(client, &summary.id, "Reply with exactly: LOAD_SEED")
+            .await
+            .unwrap();
+        assert_eq!(
+            prompt.get("stopReason").and_then(Value::as_str),
+            Some("end_turn")
+        );
+
+        // load replays the session into the runtime; it must succeed and keep
+        // the session usable for the next prompt.
+        manager.load(client, &summary.id, &work).await.unwrap();
+        let after_load = manager
+            .prompt(client, &summary.id, "Reply with exactly: AFTER_LOAD")
+            .await
+            .unwrap();
+        assert_eq!(
+            after_load.get("stopReason").and_then(Value::as_str),
+            Some("end_turn")
+        );
+
+        let forked = manager.fork(client, &summary.id, &work).await.unwrap();
+        assert_ne!(forked.id, summary.id);
+        assert!(forked.title.ends_with("(fork)"));
+        let forked_prompt = manager
+            .prompt(client, &forked.id, "Reply with exactly: FORK_OK")
+            .await
+            .unwrap();
+        assert_eq!(
+            forked_prompt.get("stopReason").and_then(Value::as_str),
+            Some("end_turn")
+        );
+
+        // Cancel a long-running prompt from the writer side, mirroring the UI
+        // stop button. The prompt must return instead of hanging.
+        let cancel = client.cancel_handle();
+        let session_id = summary.id.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+            let _ = cancel.send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "method": "session/cancel",
+                "params": { "sessionId": session_id }
+            }));
+        });
+        let cancelled = tokio::time::timeout(
+            std::time::Duration::from_secs(60),
+            manager.prompt(
+                client,
+                &summary.id,
+                "Write a 3000 word essay about the history of computing. Do not stop early.",
+            ),
+        )
+        .await
+        .expect("cancel did not return")
+        .unwrap();
+        assert_eq!(
+            cancelled.get("stopReason").and_then(Value::as_str),
+            Some("cancelled")
+        );
+
+        manager.delete(client, &forked.id).await.unwrap();
+        manager.delete(client, &summary.id).await.unwrap();
+        supervisor.stop().await;
+    }
 }

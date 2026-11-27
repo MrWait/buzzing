@@ -70,6 +70,46 @@ class AiService {
     return ModelList.fromBuffer(bytes);
   }
 
+  Future<void> runtimeRestart() async {
+    await _invoke(AiLocalCmd.AI_LOCAL_RUNTIME_RESTART, RuntimeStatus.create());
+  }
+
+  Future<ProviderList> providerList() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_PROVIDER_LIST,
+      ProviderList.create(),
+    );
+    return ProviderList.fromBuffer(bytes);
+  }
+
+  Future<ProviderInfo> providerSet({
+    required String id,
+    required String name,
+    required String baseUrl,
+    required String apiKey,
+    required List<String> models,
+  }) async {
+    final request = ProviderSetRequest.create()
+      ..id = id
+      ..name = name
+      ..baseUrl = baseUrl
+      ..apiKey = apiKey
+      ..models.addAll(models);
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_PROVIDER_SET, request);
+    return ProviderInfo.fromBuffer(bytes);
+  }
+
+  Future<void> providerDelete(String id) async {
+    final request = ProviderRef.create()..id = id;
+    await _invoke(AiLocalCmd.AI_LOCAL_PROVIDER_DELETE, request);
+  }
+
+  Future<ProviderTestResult> providerTest(String id) async {
+    final request = ProviderRef.create()..id = id;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_PROVIDER_TEST, request);
+    return ProviderTestResult.fromBuffer(bytes);
+  }
+
   Future<WorkspaceList> workspaceList() async {
     final bytes = await _invoke(
       AiLocalCmd.AI_LOCAL_WORKSPACE_LIST,
@@ -95,6 +135,32 @@ class AiService {
       ..mode = mode;
     final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_CREATE, request);
     return SessionSummary.fromBuffer(bytes);
+  }
+
+  Future<void> loadSession(String sessionId, String workspacePath) async {
+    final request = SessionLoadRequest.create()
+      ..sessionId = sessionId
+      ..workspacePath = workspacePath;
+    await _invoke(AiLocalCmd.AI_LOCAL_SESSION_LOAD, request);
+  }
+
+  Future<SessionSummary> forkSession(
+    String sessionId,
+    String workspacePath,
+  ) async {
+    final request = SessionForkRequest.create()
+      ..sessionId = sessionId
+      ..workspacePath = workspacePath;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_FORK, request);
+    return SessionSummary.fromBuffer(bytes);
+  }
+
+  Future<Workspace> workspaceOpen(String path, {String name = ''}) async {
+    final request = Workspace.create()
+      ..path = path
+      ..name = name;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_WORKSPACE_OPEN, request);
+    return Workspace.fromBuffer(bytes);
   }
 
   Future<PromptResult> prompt(String sessionId, String text) async {

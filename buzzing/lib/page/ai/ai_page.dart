@@ -9,6 +9,7 @@ import 'package:buzzing/service/ai_service.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:buzzing/widget/navigate_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,6 +23,7 @@ class AiPage extends ConsumerStatefulWidget {
 class _AiPageState extends ConsumerState<AiPage> {
   late final AiService _ai;
   final _workspace = TextEditingController();
+  final _search = TextEditingController();
   RuntimeStatus? _status;
   List<SessionSummary> _sessions = const [];
   String _model = 'opencode/deepseek-v4.1-flash-free';
@@ -39,7 +41,24 @@ class _AiPageState extends ConsumerState<AiPage> {
   @override
   void dispose() {
     _workspace.dispose();
+    _search.dispose();
     super.dispose();
+  }
+
+  /// Sessions matching the local filter box. The SDK search covers all
+  /// workspaces; the page filters the current list by title/id/model so it
+  /// stays instant while typing.
+  List<SessionSummary> get _filteredSessions {
+    final query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return _sessions;
+    return _sessions
+        .where(
+          (s) =>
+              s.title.toLowerCase().contains(query) ||
+              s.id.toLowerCase().contains(query) ||
+              s.model.toLowerCase().contains(query),
+        )
+        .toList();
   }
 
   Future<void> _refresh() async {
@@ -59,9 +78,16 @@ class _AiPageState extends ConsumerState<AiPage> {
                   orElse: () => models.models.first,
                 )
                 .id;
-      final sessions = _workspace.text.trim().isEmpty
+      final workspace = _workspace.text.trim();
+      if (workspace.isNotEmpty) {
+        // Record the workspace in the recent list; failures here are not fatal.
+        try {
+          await _ai.workspaceOpen(workspace);
+        } catch (_) {}
+      }
+      final sessions = workspace.isEmpty
           ? SessionList.create()
-          : await _ai.sessionList(_workspace.text.trim());
+          : await _ai.sessionList(workspace);
       if (!mounted) return;
       setState(() {
         _status = status;
@@ -103,15 +129,120 @@ class _AiPageState extends ConsumerState<AiPage> {
     }
   }
 
-  void _open(SessionSummary session) {
+  Future<void> _open(SessionSummary session) async {
+    final workspace = _workspace.text.trim();
+    // Restore the runtime-side session before showing history. A stale index
+    // entry should surface an error instead of opening a broken chat.
+    if (workspace.isNotEmpty) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      try {
+        await _ai.loadSession(session.id, workspace);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = e.toString();
+          _busy = false;
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _busy = false);
+    }
+    if (!mounted) return;
     context.push(
       AppRoute.AI_CHAT,
       extra: {
         'sessionId': session.id,
-        'workspace': _workspace.text.trim(),
+        'workspace': workspace,
         'title': session.title,
       },
     );
+  }
+
+  Future<void> _rename(SessionSummary session) async {
+    final controller = TextEditingController(
+      text: session.title.isEmpty ? session.id : session.title,
+    );
+    final title = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.aiRename),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: t.aiSession,
+            hintText: t.aiRenameHint,
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = title?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    try {
+      final renamed = await _ai.rename(session.id, trimmed);
+      if (!mounted) return;
+      setState(
+        () => _sessions = [
+          for (final item in _sessions)
+            if (item.id == renamed.id) renamed else item,
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _fork(SessionSummary session) async {
+    final workspace = _workspace.text.trim();
+    if (workspace.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final forked = await _ai.forkSession(session.id, workspace);
+      if (!mounted) return;
+      setState(() => _sessions = [..._sessions, forked]);
+      await _open(forked);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _export(SessionSummary session) async {
+    final workspace = _workspace.text.trim();
+    if (workspace.isEmpty) return;
+    try {
+      final markdown = await _ai.export(session.id, workspace);
+      await Clipboard.setData(ClipboardData(text: markdown));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiExportCopied)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
   }
 
   Future<void> _delete(SessionSummary session) async {
@@ -147,6 +278,7 @@ class _AiPageState extends ConsumerState<AiPage> {
   Widget _buildBody(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final sessions = _filteredSessions;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -158,6 +290,11 @@ class _AiPageState extends ConsumerState<AiPage> {
               const SizedBox(width: 12),
               _statusChip(context),
               const Spacer(),
+              IconButton(
+                tooltip: t.aiSettings,
+                onPressed: () => context.push(AppRoute.AI_SETTINGS),
+                icon: const Icon(Icons.settings_outlined),
+              ),
               IconButton(
                 tooltip: t.aiRefresh,
                 onPressed: _busy ? null : _refresh,
@@ -198,6 +335,19 @@ class _AiPageState extends ConsumerState<AiPage> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: t.aiSearchHint,
+              prefixIcon: const Icon(Icons.search),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null)
           Padding(
@@ -206,17 +356,20 @@ class _AiPageState extends ConsumerState<AiPage> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(t.aiSession, style: tt.titleSmall),
+          child: Text(
+            '${t.aiSession} (${sessions.length})',
+            style: tt.titleSmall,
+          ),
         ),
         Expanded(
-          child: _sessions.isEmpty
+          child: sessions.isEmpty
               ? Center(child: Text(t.aiNoSessions))
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: _sessions.length,
+                  itemCount: sessions.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 4),
                   itemBuilder: (context, index) {
-                    final session = _sessions[index];
+                    final session = sessions[index];
                     return Card(
                       child: ListTile(
                         leading: const Icon(Icons.chat_bubble_outline),
@@ -230,10 +383,49 @@ class _AiPageState extends ConsumerState<AiPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: IconButton(
-                          tooltip: t.aiError,
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _delete(session),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (action) {
+                            switch (action) {
+                              case 'rename':
+                                _rename(session);
+                              case 'fork':
+                                _fork(session);
+                              case 'export':
+                                _export(session);
+                              case 'delete':
+                                _delete(session);
+                            }
+                          },
+                          itemBuilder: (menuContext) => [
+                            PopupMenuItem(
+                              value: 'rename',
+                              child: ListTile(
+                                leading: const Icon(Icons.edit_outlined),
+                                title: Text(t.aiRename),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'fork',
+                              child: ListTile(
+                                leading: const Icon(Icons.call_split),
+                                title: Text(t.aiFork),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'export',
+                              child: ListTile(
+                                leading: const Icon(Icons.copy_all_outlined),
+                                title: Text(t.aiExport),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: ListTile(
+                                leading: const Icon(Icons.delete_outline),
+                                title: Text(t.aiDelete),
+                              ),
+                            ),
+                          ],
                         ),
                         onTap: () => _open(session),
                       ),

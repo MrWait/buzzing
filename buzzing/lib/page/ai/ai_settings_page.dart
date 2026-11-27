@@ -1,0 +1,366 @@
+import 'package:buzzing/i18n/strings.g.dart';
+import 'package:buzzing/models/idl/ai_local.pb.dart';
+import 'package:buzzing/provider/ai_provider.dart';
+import 'package:buzzing/service/ai_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Runtime diagnostics and BYOK provider settings. Keys are written to the OS
+/// keychain and never read back; only a "has key" flag is shown.
+class AiSettingsPage extends ConsumerStatefulWidget {
+  const AiSettingsPage({super.key});
+
+  @override
+  ConsumerState<AiSettingsPage> createState() => _AiSettingsPageState();
+}
+
+class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
+  late final AiService _ai;
+  RuntimeStatus? _status;
+  List<ProviderInfo> _providers = const [];
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _ai = ref.read(aiServiceProvider);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final status = await _ai.runtimeStatus();
+      final providers = await _ai.providerList();
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _providers = providers.providers;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restart() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _ai.runtimeRestart();
+      final status = await _ai.runtimeStatus();
+      if (!mounted) return;
+      setState(() => _status = status);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiRuntimeRestarted)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit([ProviderInfo? provider]) async {
+    final id = TextEditingController(text: provider?.id ?? '');
+    final name = TextEditingController(text: provider?.name ?? '');
+    final baseUrl = TextEditingController(text: provider?.baseUrl ?? '');
+    final models = TextEditingController(
+      text: provider?.models.join('\n') ?? '',
+    );
+    final apiKey = TextEditingController();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(provider == null ? t.aiAddProvider : t.aiEditProvider),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: id,
+                  enabled: provider == null,
+                  decoration: InputDecoration(
+                    labelText: t.aiProviderId,
+                    hintText: t.aiProviderIdHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: name,
+                  decoration: InputDecoration(
+                    labelText: t.aiProviderName,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: baseUrl,
+                  decoration: InputDecoration(
+                    labelText: t.aiProviderBaseUrl,
+                    hintText: t.aiProviderBaseUrlHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: models,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: t.aiProviderModels,
+                    hintText: t.aiProviderModelsHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: apiKey,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: t.aiProviderKey,
+                    hintText: t.aiProviderKeyHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await _ai.providerSet(
+                  id: id.text.trim(),
+                  name: name.text.trim(),
+                  baseUrl: baseUrl.text.trim(),
+                  apiKey: apiKey.text,
+                  models: models.text
+                      .split('\n')
+                      .map((line) => line.trim())
+                      .where((line) => line.isNotEmpty)
+                      .toList(),
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } catch (e) {
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext)
+                    .showSnackBar(SnackBar(content: Text(e.toString())));
+              }
+            },
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+    id.dispose();
+    name.dispose();
+    baseUrl.dispose();
+    models.dispose();
+    apiKey.dispose();
+    if (saved == true) {
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiProviderSaved)));
+    }
+  }
+
+  Future<void> _test(ProviderInfo provider) async {
+    setState(() => _busy = true);
+    try {
+      final result = await _ai.providerTest(provider.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${t.aiTest}: ${result.message}'),
+          backgroundColor: result.ok
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.error,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(ProviderInfo provider) async {
+    try {
+      await _ai.providerDelete(provider.id);
+      if (!mounted) return;
+      setState(
+        () =>
+            _providers = _providers.where((p) => p.id != provider.id).toList(),
+      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiProviderDeleted)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.aiSettings),
+        actions: [
+          IconButton(
+            tooltip: t.aiRefresh,
+            onPressed: _busy ? null : _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(_error!, style: TextStyle(color: cs.error)),
+            ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(t.aiRuntime, style: tt.titleMedium),
+                      const SizedBox(width: 10),
+                      Text(
+                        _status?.state ?? '',
+                        style: TextStyle(
+                          color: _status?.state == 'ready'
+                              ? cs.primary
+                              : cs.error,
+                        ),
+                      ),
+                      const Spacer(),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _restart,
+                        icon: const Icon(Icons.restart_alt),
+                        label: Text(t.aiRestartRuntime),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _kv(t.aiVersion, _status?.version ?? ''),
+                  _kv(t.aiBinary, _status?.bin ?? ''),
+                  if ((_status?.error ?? '').isNotEmpty)
+                    _kv(t.aiError, _status!.error),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+            child: Row(
+              children: [
+                Text(t.aiProviders, style: tt.titleMedium),
+                const SizedBox(width: 8),
+                Text(
+                  t.aiRestartHint,
+                  style: tt.bodySmall?.copyWith(color: cs.outline),
+                ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _edit(),
+                  icon: const Icon(Icons.add),
+                  label: Text(t.aiAddProvider),
+                ),
+              ],
+            ),
+          ),
+          if (_providers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(t.aiNoProviders)),
+            )
+          else
+            for (final provider in _providers)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.hub_outlined),
+                  title: Text(
+                    provider.name.isEmpty ? provider.id : provider.name,
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(provider.baseUrl),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${provider.id} · ${provider.models.length} ${t.aiModels} · '
+                        '${provider.hasKey ? t.aiProviderHasKey : t.aiProviderNoKey}',
+                      ),
+                    ],
+                  ),
+                  isThreeLine: true,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: t.aiTest,
+                        onPressed: _busy ? null : () => _test(provider),
+                        icon: const Icon(Icons.wifi_tethering),
+                      ),
+                      IconButton(
+                        tooltip: t.aiEditProvider,
+                        onPressed: _busy ? null : () => _edit(provider),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: t.aiDelete,
+                        onPressed: _busy ? null : () => _delete(provider),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(String key, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 96, child: Text(key)),
+          Expanded(child: SelectableText(value)),
+        ],
+      ),
+    );
+  }
+}

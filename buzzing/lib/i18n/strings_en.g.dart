@@ -2243,6 +2243,114 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Stop'
 	String get aiStop => 'Stop';
+
+	/// en: 'Rename'
+	String get aiRename => 'Rename';
+
+	/// en: 'Enter a new session title'
+	String get aiRenameHint => 'Enter a new session title';
+
+	/// en: 'Search sessions'
+	String get aiSearchHint => 'Search sessions';
+
+	/// en: 'Fork session'
+	String get aiFork => 'Fork session';
+
+	/// en: 'Markdown copied to clipboard'
+	String get aiExportCopied => 'Markdown copied to clipboard';
+
+	/// en: 'Delete'
+	String get aiDelete => 'Delete';
+
+	/// en: 'Copy'
+	String get aiCopy => 'Copy';
+
+	/// en: 'Copied'
+	String get aiCopied => 'Copied';
+
+	/// en: 'Forked session created'
+	String get aiForked => 'Forked session created';
+
+	/// en: 'AI Settings'
+	String get aiSettings => 'AI Settings';
+
+	/// en: 'Runtime'
+	String get aiRuntime => 'Runtime';
+
+	/// en: 'Restart runtime'
+	String get aiRestartRuntime => 'Restart runtime';
+
+	/// en: 'Runtime restarted'
+	String get aiRuntimeRestarted => 'Runtime restarted';
+
+	/// en: 'Providers'
+	String get aiProviders => 'Providers';
+
+	/// en: 'Add provider'
+	String get aiAddProvider => 'Add provider';
+
+	/// en: 'Edit provider'
+	String get aiEditProvider => 'Edit provider';
+
+	/// en: 'No custom providers'
+	String get aiNoProviders => 'No custom providers';
+
+	/// en: 'Provider ID'
+	String get aiProviderId => 'Provider ID';
+
+	/// en: 'e.g. company-ai'
+	String get aiProviderIdHint => 'e.g. company-ai';
+
+	/// en: 'Display name'
+	String get aiProviderName => 'Display name';
+
+	/// en: 'Base URL'
+	String get aiProviderBaseUrl => 'Base URL';
+
+	/// en: 'https://api.example.com/v1'
+	String get aiProviderBaseUrlHint => 'https://api.example.com/v1';
+
+	/// en: 'Models'
+	String get aiProviderModels => 'Models';
+
+	/// en: 'One model ID per line, e.g. gpt-4.1'
+	String get aiProviderModelsHint => 'One model ID per line, e.g. gpt-4.1';
+
+	/// en: 'API Key'
+	String get aiProviderKey => 'API Key';
+
+	/// en: 'Leave empty to keep the saved key'
+	String get aiProviderKeyHint => 'Leave empty to keep the saved key';
+
+	/// en: 'Key saved'
+	String get aiProviderHasKey => 'Key saved';
+
+	/// en: 'No key set'
+	String get aiProviderNoKey => 'No key set';
+
+	/// en: 'Saved. Restart the runtime to apply.'
+	String get aiProviderSaved => 'Saved. Restart the runtime to apply.';
+
+	/// en: 'Provider deleted'
+	String get aiProviderDeleted => 'Provider deleted';
+
+	/// en: 'Test connection'
+	String get aiTest => 'Test connection';
+
+	/// en: 'Testing...'
+	String get aiTesting => 'Testing...';
+
+	/// en: 'Version'
+	String get aiVersion => 'Version';
+
+	/// en: 'Binary'
+	String get aiBinary => 'Binary';
+
+	/// en: 'Models'
+	String get aiModels => 'Models';
+
+	/// en: 'Restart the runtime after changing providers.'
+	String get aiRestartHint => 'Restart the runtime after changing providers.';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -2989,6 +3097,42 @@ extension on Translations {
 			'aiPermission' => 'Permission required',
 			'aiPermissionHint' => 'The agent requested this action',
 			'aiStop' => 'Stop',
+			'aiRename' => 'Rename',
+			'aiRenameHint' => 'Enter a new session title',
+			'aiSearchHint' => 'Search sessions',
+			'aiFork' => 'Fork session',
+			'aiExportCopied' => 'Markdown copied to clipboard',
+			'aiDelete' => 'Delete',
+			'aiCopy' => 'Copy',
+			'aiCopied' => 'Copied',
+			'aiForked' => 'Forked session created',
+			'aiSettings' => 'AI Settings',
+			'aiRuntime' => 'Runtime',
+			'aiRestartRuntime' => 'Restart runtime',
+			'aiRuntimeRestarted' => 'Runtime restarted',
+			'aiProviders' => 'Providers',
+			'aiAddProvider' => 'Add provider',
+			'aiEditProvider' => 'Edit provider',
+			'aiNoProviders' => 'No custom providers',
+			'aiProviderId' => 'Provider ID',
+			'aiProviderIdHint' => 'e.g. company-ai',
+			'aiProviderName' => 'Display name',
+			'aiProviderBaseUrl' => 'Base URL',
+			'aiProviderBaseUrlHint' => 'https://api.example.com/v1',
+			'aiProviderModels' => 'Models',
+			'aiProviderModelsHint' => 'One model ID per line, e.g. gpt-4.1',
+			'aiProviderKey' => 'API Key',
+			'aiProviderKeyHint' => 'Leave empty to keep the saved key',
+			'aiProviderHasKey' => 'Key saved',
+			'aiProviderNoKey' => 'No key set',
+			'aiProviderSaved' => 'Saved. Restart the runtime to apply.',
+			'aiProviderDeleted' => 'Provider deleted',
+			'aiTest' => 'Test connection',
+			'aiTesting' => 'Testing...',
+			'aiVersion' => 'Version',
+			'aiBinary' => 'Binary',
+			'aiModels' => 'Models',
+			'aiRestartHint' => 'Restart the runtime after changing providers.',
 			_ => null,
 		};
 	}

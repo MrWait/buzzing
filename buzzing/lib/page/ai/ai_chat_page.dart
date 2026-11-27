@@ -4,9 +4,12 @@ import 'dart:convert';
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
+import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class AiChatPage extends ConsumerStatefulWidget {
   const AiChatPage({
@@ -204,6 +207,59 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     }
   }
 
+  Future<void> _fork() async {
+    if (widget.workspace.isEmpty) return;
+    try {
+      final forked = await _ai.forkSession(widget.sessionId, widget.workspace);
+      if (!mounted) return;
+      context.pushReplacement(
+        AppRoute.AI_CHAT,
+        extra: {
+          'sessionId': forked.id,
+          'workspace': widget.workspace,
+          'title': forked.title,
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+    }
+  }
+
+  Future<void> _export() async {
+    if (widget.workspace.isEmpty) return;
+    try {
+      final markdown = await _ai.export(widget.sessionId, widget.workspace);
+      await Clipboard.setData(ClipboardData(text: markdown));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiExportCopied)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
+    }
+  }
+
+  Future<void> _copyLast() async {
+    final last = _messages.lastWhere(
+      (m) => !m.user && m.text.trim().isNotEmpty,
+      orElse: () => _ChatMessage('', user: false),
+    );
+    if (last.text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: last.text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t.aiCopied)));
+  }
+
+  Future<void> _copy(String text) async {
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t.aiCopied)));
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
@@ -233,6 +289,43 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
             ),
           ],
         ),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (action) {
+              switch (action) {
+                case 'fork':
+                  _fork();
+                case 'export':
+                  _export();
+                case 'copy':
+                  _copyLast();
+              }
+            },
+            itemBuilder: (menuContext) => [
+              PopupMenuItem(
+                value: 'fork',
+                child: ListTile(
+                  leading: const Icon(Icons.call_split),
+                  title: Text(t.aiFork),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'export',
+                child: ListTile(
+                  leading: const Icon(Icons.copy_all_outlined),
+                  title: Text(t.aiExport),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'copy',
+                child: ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: Text(t.aiCopy),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -248,22 +341,25 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                   alignment: message.user
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: message.user
-                          ? cs.primaryContainer
-                          : cs.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: SelectableText(
-                      message.text,
-                      style: Theme.of(context).textTheme.bodyMedium,
+                  child: GestureDetector(
+                    onLongPress: () => _copy(message.text),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: message.user
+                            ? cs.primaryContainer
+                            : cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: SelectableText(
+                        message.text,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                     ),
                   ),
                 );
