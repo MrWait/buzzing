@@ -258,20 +258,13 @@ impl SessionManager {
         self.store.update_session_status(session_id, "running")?;
         self.maybe_auto_title(session_id, text);
         let result = client
-            .prompt(session_id, text)
+            .prompt_collect(session_id, text)
             .await
             .map_err(|e| AiError::RuntimeUnavailable(e.to_string()));
-        let events = Self::drain_events(client, Duration::from_millis(250)).await;
-        let agent_text: String = events
-            .iter()
-            .filter_map(|event| match event {
-                AcpEvent::AgentMessageChunk { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect();
+        let result = result.map(|(value, text)| (value, text));
         self.store.touch_session(session_id)?;
         match result {
-            Ok(value) => {
+            Ok((value, agent_text)) => {
                 self.store.update_session_status(session_id, "idle")?;
                 Ok((value, agent_text))
             }

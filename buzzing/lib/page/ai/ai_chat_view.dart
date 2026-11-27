@@ -11,6 +11,7 @@ import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_error.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -451,12 +452,18 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
         attachments: attachments,
       );
       if (!mounted) return;
+      // The final payload is authoritative: streaming can be partial if the
+      // UI subscribed late, so prefer it whenever it is non-empty.
+      final finalText = result.text.isNotEmpty ? result.text : _streamingText;
+      final textToShow = finalText.isEmpty ? t.aiNoText : finalText;
+      debugPrint(
+        '[AI] prompt finished stop=${result.stopReason} '
+        'text=${result.text.length} stream=${_streamingText.length}',
+      );
       setState(() {
-        final finalText = _streamingText.isEmpty ? result.text : _streamingText;
-        final textToShow = finalText.isEmpty ? t.aiNoText : finalText;
         if (_streamingIndex == null) {
           _messages.add(_ChatMessage(textToShow, kind: _MessageKind.assistant));
-        } else if (_streamingText.isEmpty) {
+        } else {
           _messages[_streamingIndex!] = _ChatMessage(
             textToShow,
             kind: _MessageKind.assistant,

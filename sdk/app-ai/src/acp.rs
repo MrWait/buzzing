@@ -369,6 +369,85 @@ impl AcpClient {
         .await
     }
 
+    /// Send a prompt and collect assistant text while waiting for the final
+    /// response. This avoids missing chunks that arrive after the response.
+    pub async fn prompt_collect(
+        &mut self,
+        session_id: &str,
+        text: &str,
+    ) -> Result<(Value, String)> {
+        let (id, mut rx) = self
+            .call_start(
+                "session/prompt",
+                json!({
+                    "sessionId": session_id,
+                    "prompt": [{ "type": "text", "text": text }]
+                }),
+            )
+            .await?;
+        let pending = self.pending.clone();
+        let events = &mut self.events;
+        let outcome = timeout(self.request_timeout, async {
+            let mut collected = String::new();
+            loop {
+                tokio::select! {
+                    response = &mut rx => {
+                        return match response {
+                            Ok(value) => {
+                                if let Some(error) = value.get("error") {
+                                    Err(anyhow!("ACP error: {error}"))
+                                } else {
+                                    // Some agents emit the result before the
+                                    // last chunks. Give an empty reply a short
+                                    // grace period so the UI is not blank.
+                                    if collected.is_empty() {
+                                        let grace = timeout(Duration::from_millis(500), async {
+                                            let mut extra = String::new();
+                                            while let Some(value) = events.recv().await {
+                                                if let Some(chunk) =
+                                                    agent_message_text(&value, session_id)
+                                                {
+                                                    extra.push_str(chunk);
+                                                }
+                                            }
+                                            extra
+                                        })
+                                        .await
+                                        .unwrap_or_default();
+                                        collected.push_str(&grace);
+                                    }
+                                    Ok((
+                                        value.get("result").cloned().unwrap_or(Value::Null),
+                                        collected,
+                                    ))
+                                }
+                            }
+                            Err(_) => Err(anyhow!("ACP response channel closed")),
+                        };
+                    }
+                    event = events.recv() => {
+                        match event {
+                            Some(value) => {
+                                if let Some(chunk) = agent_message_text(&value, session_id) {
+                                    collected.push_str(chunk);
+                                }
+                            }
+                            None => return Err(anyhow!("ACP event channel closed")),
+                        }
+                    }
+                }
+            }
+        })
+        .await;
+        match outcome {
+            Ok(result) => result,
+            Err(_) => {
+                pending.lock().await.remove(&id);
+                Err(anyhow!("ACP request {id} timed out"))
+            }
+        }
+    }
+
     /// Start a prompt without waiting. Used by the cancellation scenario.
     pub async fn start_prompt(
         &self,
@@ -491,6 +570,21 @@ impl AcpClient {
             .send(json!({ "jsonrpc": "2.0", "method": method, "params": params }))
             .map_err(|_| anyhow!("ACP writer closed"))
     }
+}
+
+fn agent_message_text<'a>(value: &'a Value, session_id: &str) -> Option<&'a str> {
+    if value.get("method").and_then(Value::as_str) != Some("session/update") {
+        return None;
+    }
+    let params = value.get("params")?;
+    if params.get("sessionId").and_then(Value::as_str) != Some(session_id) {
+        return None;
+    }
+    let update = params.get("update")?;
+    if update.get("sessionUpdate").and_then(Value::as_str) != Some("agent_message_chunk") {
+        return None;
+    }
+    update.get("content")?.get("text")?.as_str()
 }
 
 fn permission_reply(mode: PermissionMode, request: &Value) -> Option<Value> {

@@ -112,12 +112,15 @@ impl RuntimeSupervisor {
         cfg.extra_env = extra_env;
         cfg.event_sink = event_sink;
         cfg.permission_mode = self.permission_mode;
+        tracing::info!(bin = %self.bin.display(), "spawning ACP runtime");
         let client =
             AcpClient::spawn(&cfg).map_err(|e| AiError::RuntimeUnavailable(e.to_string()))?;
+        tracing::info!("ACP process spawned; initializing");
         let capabilities = client
             .initialize()
             .await
             .map_err(|e| AiError::RuntimeUnavailable(e.to_string()))?;
+        tracing::info!("ACP initialized");
 
         self.capabilities = Some(capabilities);
         self.client = Some(client);

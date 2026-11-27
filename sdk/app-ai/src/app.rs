@@ -86,6 +86,7 @@ impl AppAi {
                     tracing::warn!(provider = %provider.id, error = %err, "write provider config failed");
                 }
             }
+            tracing::info!(root = %paths.root.display(), "starting AI runtime");
             let mut supervisor = RuntimeSupervisor::new(paths.clone())?;
             let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
             let store = AiStore::open(&paths)?;
@@ -99,6 +100,7 @@ impl AppAi {
             supervisor
                 .start_with_events(extra_env, Some(event_tx))
                 .await?;
+            tracing::info!("AI runtime ready");
             if let Some(client) = supervisor.client() {
                 *self.cancel.lock().unwrap() = Some(client.cancel_handle());
                 *self.permissions.lock().unwrap() = Some(client.permission_pending());
@@ -331,6 +333,12 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 .prompt_with_text(client, &req.session_id, &prompt_text)
                 .await
                 .map_err(err)?;
+            tracing::info!(
+                session_id = %req.session_id,
+                stop_reason = result.get("stopReason").and_then(|v| v.as_str()).unwrap_or(""),
+                text_len = text.len(),
+                "prompt finished"
+            );
             Ok(prompt_result(&result, &text).encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalPromptCancel => {
@@ -1714,6 +1722,7 @@ mod tests {
         assert_eq!(response.code, 0);
         let result = pb::PromptResult::decode(response.payload.as_slice()).unwrap();
         assert_eq!(result.stop_reason, "end_turn");
+        assert!(!result.text.is_empty(), "prompt text should not be empty");
 
         let response = call(
             &ai,
