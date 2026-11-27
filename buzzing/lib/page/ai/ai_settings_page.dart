@@ -9,14 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Runtime diagnostics and BYOK provider settings. Keys are written to the OS
 /// keychain and never read back; only a "has key" flag is shown.
-class AiSettingsPage extends ConsumerStatefulWidget {
-  const AiSettingsPage({super.key});
+class AiSettingsContent extends ConsumerStatefulWidget {
+  const AiSettingsContent({super.key, this.showTitle = true});
+
+  /// Settings tab already has its own chrome; route wrappers show the title.
+  final bool showTitle;
 
   @override
-  ConsumerState<AiSettingsPage> createState() => _AiSettingsPageState();
+  ConsumerState<AiSettingsContent> createState() => _AiSettingsContentState();
 }
 
-class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
+class _AiSettingsContentState extends ConsumerState<AiSettingsContent> {
   late final AiService _ai;
   RuntimeStatus? _status;
   List<ProviderInfo> _providers = const [];
@@ -287,26 +290,71 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t.aiSettings),
-        actions: [
-          IconButton(
-            tooltip: t.aiRefresh,
-            onPressed: _busy ? null : _refresh,
-            icon: const Icon(Icons.refresh),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (widget.showTitle) ...[
+          Row(
+            children: [
+              Text(t.aiSettings, style: tt.titleMedium),
+              const Spacer(),
+              IconButton(
+                tooltip: t.aiRefresh,
+                onPressed: _busy ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
         ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!, style: TextStyle(color: cs.error)),
+        if (_busy) const LinearProgressIndicator(),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(_error!, style: TextStyle(color: cs.error)),
+          ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(t.aiRuntime, style: tt.titleMedium),
+                    const SizedBox(width: 10),
+                    Text(
+                      _status?.state ?? '',
+                      style: TextStyle(
+                        color: _status?.state == 'ready'
+                            ? cs.primary
+                            : cs.error,
+                      ),
+                    ),
+                    const Spacer(),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _diagnose,
+                      icon: const Icon(Icons.medical_information_outlined),
+                      label: Text(t.aiDiagnose),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _restart,
+                      icon: const Icon(Icons.restart_alt),
+                      label: Text(t.aiRestartRuntime),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _kv(t.aiVersion, _status?.version ?? ''),
+                _kv(t.aiBinary, _status?.bin ?? ''),
+                if ((_status?.error ?? '').isNotEmpty)
+                  _kv(t.aiError, _status!.error),
+              ],
             ),
+          ),
+        ),
+        if (_policy != null)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -315,166 +363,123 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                 children: [
                   Row(
                     children: [
-                      Text(t.aiRuntime, style: tt.titleMedium),
-                      const SizedBox(width: 10),
-                      Text(
-                        _status?.state ?? '',
-                        style: TextStyle(
-                          color: _status?.state == 'ready'
-                              ? cs.primary
-                              : cs.error,
+                      Text(t.aiPermissions, style: tt.titleMedium),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          t.aiPermHint,
+                          style: tt.bodySmall?.copyWith(color: cs.outline),
                         ),
                       ),
-                      const Spacer(),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _diagnose,
-                        icon: const Icon(Icons.medical_information_outlined),
-                        label: Text(t.aiDiagnose),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _restart,
-                        icon: const Icon(Icons.restart_alt),
-                        label: Text(t.aiRestartRuntime),
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _savePermissions(_policy!),
+                        child: Text(t.save),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  _kv(t.aiVersion, _status?.version ?? ''),
-                  _kv(t.aiBinary, _status?.bin ?? ''),
-                  if ((_status?.error ?? '').isNotEmpty)
-                    _kv(t.aiError, _status!.error),
+                  _permRow(
+                    t.aiPermEdit,
+                    _policy!.edit,
+                    (value) =>
+                        setState(() => _policy = _copyPolicy(edit: value)),
+                  ),
+                  _permRow(
+                    t.aiPermShell,
+                    _policy!.shell,
+                    (value) =>
+                        setState(() => _policy = _copyPolicy(shell: value)),
+                  ),
+                  _permRow(
+                    t.aiPermExternal,
+                    _policy!.externalDirectory,
+                    (value) => setState(
+                      () => _policy = _copyPolicy(externalDirectory: value),
+                    ),
+                  ),
+                  _permRow(
+                    t.aiPermReadEnv,
+                    _policy!.readEnv,
+                    (value) =>
+                        setState(() => _policy = _copyPolicy(readEnv: value)),
+                  ),
                 ],
               ),
             ),
           ),
-          if (_policy != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+          child: Row(
+            children: [
+              Text(t.aiProviders, style: tt.titleMedium),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t.aiRestartHint,
+                  style: tt.bodySmall?.copyWith(color: cs.outline),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: _busy ? null : () => _edit(),
+                icon: const Icon(Icons.add),
+                label: Text(t.aiAddProvider),
+              ),
+            ],
+          ),
+        ),
+        if (_providers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: Text(t.aiNoProviders)),
+          )
+        else
+          for (final provider in _providers)
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
+              child: ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: Text(
+                  provider.name.isEmpty ? provider.id : provider.name,
+                ),
+                subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(t.aiPermissions, style: tt.titleMedium),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            t.aiPermHint,
-                            style: tt.bodySmall?.copyWith(color: cs.outline),
-                          ),
-                        ),
-                        FilledButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _savePermissions(_policy!),
-                          child: Text(t.save),
-                        ),
-                      ],
+                    Text(provider.baseUrl),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${provider.id} · ${provider.models.length} ${t.aiModels} · '
+                      '${provider.hasKey ? t.aiProviderHasKey : t.aiProviderNoKey}',
                     ),
-                    const SizedBox(height: 8),
-                    _permRow(
-                      t.aiPermEdit,
-                      _policy!.edit,
-                      (value) =>
-                          setState(() => _policy = _copyPolicy(edit: value)),
+                  ],
+                ),
+                isThreeLine: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: t.aiTest,
+                      onPressed: _busy ? null : () => _test(provider),
+                      icon: const Icon(Icons.wifi_tethering),
                     ),
-                    _permRow(
-                      t.aiPermShell,
-                      _policy!.shell,
-                      (value) =>
-                          setState(() => _policy = _copyPolicy(shell: value)),
+                    IconButton(
+                      tooltip: t.aiEditProvider,
+                      onPressed: _busy ? null : () => _edit(provider),
+                      icon: const Icon(Icons.edit_outlined),
                     ),
-                    _permRow(
-                      t.aiPermExternal,
-                      _policy!.externalDirectory,
-                      (value) => setState(
-                        () => _policy = _copyPolicy(externalDirectory: value),
-                      ),
-                    ),
-                    _permRow(
-                      t.aiPermReadEnv,
-                      _policy!.readEnv,
-                      (value) =>
-                          setState(() => _policy = _copyPolicy(readEnv: value)),
+                    IconButton(
+                      tooltip: t.aiDelete,
+                      onPressed: _busy ? null : () => _delete(provider),
+                      icon: const Icon(Icons.delete_outline),
                     ),
                   ],
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-            child: Row(
-              children: [
-                Text(t.aiProviders, style: tt.titleMedium),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    t.aiRestartHint,
-                    style: tt.bodySmall?.copyWith(color: cs.outline),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _busy ? null : () => _edit(),
-                  icon: const Icon(Icons.add),
-                  label: Text(t.aiAddProvider),
-                ),
-              ],
-            ),
-          ),
-          if (_providers.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(t.aiNoProviders)),
-            )
-          else
-            for (final provider in _providers)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.hub_outlined),
-                  title: Text(
-                    provider.name.isEmpty ? provider.id : provider.name,
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(provider.baseUrl),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${provider.id} · ${provider.models.length} ${t.aiModels} · '
-                        '${provider.hasKey ? t.aiProviderHasKey : t.aiProviderNoKey}',
-                      ),
-                    ],
-                  ),
-                  isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: t.aiTest,
-                        onPressed: _busy ? null : () => _test(provider),
-                        icon: const Icon(Icons.wifi_tethering),
-                      ),
-                      IconButton(
-                        tooltip: t.aiEditProvider,
-                        onPressed: _busy ? null : () => _edit(provider),
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
-                      IconButton(
-                        tooltip: t.aiDelete,
-                        onPressed: _busy ? null : () => _delete(provider),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -536,6 +541,19 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
           Expanded(child: SelectableText(value)),
         ],
       ),
+    );
+  }
+}
+
+/// Route wrapper retained for mobile and deep links.
+class AiSettingsPage extends StatelessWidget {
+  const AiSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(t.aiSettings)),
+      body: const AiSettingsContent(showTitle: false),
     );
   }
 }

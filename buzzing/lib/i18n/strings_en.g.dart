@@ -2552,6 +2552,18 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Sessions you create will appear here'
 	String get aiSessionHint => 'Sessions you create will appear here';
+
+	/// en: 'Choose folder'
+	String get aiChooseFolder => 'Choose folder';
+
+	/// en: 'Enter path'
+	String get aiInputPath => 'Enter path';
+
+	/// en: 'Select a session or start a new one'
+	String get aiSelectSession => 'Select a session or start a new one';
+
+	/// en: 'Switch workspace'
+	String get aiSwitchWorkspace => 'Switch workspace';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3401,6 +3413,10 @@ extension on Translations {
 			'aiWelcomeHint' => 'Pick a workspace and create a session, or continue one from the list.',
 			'aiModel' => 'Model',
 			'aiSessionHint' => 'Sessions you create will appear here',
+			'aiChooseFolder' => 'Choose folder',
+			'aiInputPath' => 'Enter path',
+			'aiSelectSession' => 'Select a session or start a new one',
+			'aiSwitchWorkspace' => 'Switch workspace',
 			_ => null,
 		};
 	}

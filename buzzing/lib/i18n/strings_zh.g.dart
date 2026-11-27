@@ -875,6 +875,10 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiWelcomeHint => '选择一个工作区并新建会话，或从左侧列表继续历史会话。';
 	@override String get aiModel => '模型';
 	@override String get aiSessionHint => '新建会话后会显示在这里';
+	@override String get aiChooseFolder => '选择目录';
+	@override String get aiInputPath => '输入路径';
+	@override String get aiSelectSession => '选择一个会话，或新建会话开始';
+	@override String get aiSwitchWorkspace => '切换工作区';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1724,6 +1728,10 @@ extension on TranslationsZh {
 			'aiWelcomeHint' => '选择一个工作区并新建会话，或从左侧列表继续历史会话。',
 			'aiModel' => '模型',
 			'aiSessionHint' => '新建会话后会显示在这里',
+			'aiChooseFolder' => '选择目录',
+			'aiInputPath' => '输入路径',
+			'aiSelectSession' => '选择一个会话，或新建会话开始',
+			'aiSwitchWorkspace' => '切换工作区',
 			_ => null,
 		};
 	}

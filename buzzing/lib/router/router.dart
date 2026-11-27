@@ -1,6 +1,6 @@
 import 'package:buzzing/page/calendar/calendar_view.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
-import 'package:buzzing/page/ai/ai_page.dart';
+import 'package:buzzing/page/ai/ai_work_page.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
 import 'package:buzzing/page/ai/ai_skills_page.dart';
 import 'package:buzzing/page/chat/chat_view.dart';
@@ -170,7 +170,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     GoRoute(
       path: AppRoute.AI,
-      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const AiPage()),
+      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const AiWorkPage()),
     ),
     GoRoute(
       path: AppRoute.AI_SETTINGS,

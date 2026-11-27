@@ -1,9 +1,11 @@
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
+import 'package:buzzing/page/ai/ai_chat_view.dart';
 import 'package:buzzing/page/ai/ai_file_browser.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
 import 'package:buzzing/page/ai/ai_skills_page.dart';
+import 'package:buzzing/page/ai/ai_work_page.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:fixnum/fixnum.dart';
@@ -140,6 +142,53 @@ class _FakeAiService extends AiService {
   }
 
   @override
+  Future<WorkspaceList> workspaceList() async {
+    return WorkspaceList.create()
+      ..workspaces.add(
+        Workspace.create()
+          ..path = '/tmp/workspace'
+          ..name = 'workspace',
+      );
+  }
+
+  @override
+  Future<Workspace> workspaceOpen(String path, {String name = ''}) async {
+    return Workspace.create()
+      ..path = path
+      ..name = name;
+  }
+
+  @override
+  Future<SessionList> sessionList(String workspacePath) async {
+    return SessionList.create()
+      ..sessions.add(
+        SessionSummary.create()
+          ..id = 'ses_1'
+          ..title = 'Existing session'
+          ..status = 'idle'
+          ..model = 'fake/model'
+          ..mode = 'build',
+      );
+  }
+
+  @override
+  Future<SessionSummary> sessionCreate({
+    required String workspacePath,
+    required String model,
+    required String mode,
+  }) async {
+    return SessionSummary.create()
+      ..id = 'ses_new'
+      ..title = 'New session'
+      ..status = 'idle'
+      ..model = model
+      ..mode = mode;
+  }
+
+  @override
+  Future<void> loadSession(String sessionId, String workspacePath) async {}
+
+  @override
   Future<PermissionPolicy> permissionGet() async {
     return PermissionPolicy.create()
       ..edit = 'allow'
@@ -183,6 +232,31 @@ class _FakeAiService extends AiService {
 }
 
 void main() {
+  testWidgets('work page shows sessions and opens chat in the right pane', (
+    tester,
+  ) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(home: AiWorkPage(showNavigation: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI Work'), findsOneWidget);
+    expect(find.text('Existing session'), findsOneWidget);
+    expect(find.text(t.aiSelectSession), findsOneWidget);
+
+    await tester.tap(find.text('Existing session'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiChatView), findsOneWidget);
+    expect(find.text('Existing session'), findsNWidgets(2));
+    expect(find.text(t.aiModeBuild), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+  });
+
   testWidgets('chat sends a prompt and renders the reply', (tester) async {
     final fake = _FakeAiService();
     await tester.pumpWidget(
