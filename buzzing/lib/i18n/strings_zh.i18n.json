@@ -822,5 +822,8 @@
   "aiPermSaved": "权限策略已保存，重启运行时后生效",
   "aiPermHint": "高风险命令（rm -rf / sudo / force push）始终拒绝。",
   "aiSaveSkill": "存为 Skill",
-  "aiSaveSkillHint": "从当前对话生成 SKILL.md，可编辑后保存到工作区。"
+  "aiSaveSkillHint": "从当前对话生成 SKILL.md，可编辑后保存到工作区。",
+  "aiSearchFiles": "搜索文件",
+  "aiNoMatches": "没有匹配的文件",
+  "aiSearchTruncated": "结果已截断"
 }

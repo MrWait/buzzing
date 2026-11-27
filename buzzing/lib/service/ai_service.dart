@@ -171,6 +171,19 @@ class AiService {
     return FsList.fromBuffer(bytes);
   }
 
+  Future<FsSearchResult> fsSearch(
+    String workspacePath,
+    String query, {
+    int limit = 100,
+  }) async {
+    final request = FsSearchRequest.create()
+      ..workspacePath = workspacePath
+      ..query = query
+      ..limit = limit;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_FS_SEARCH, request);
+    return FsSearchResult.fromBuffer(bytes);
+  }
+
   Future<void> revertFile(
     String workspacePath,
     String path,

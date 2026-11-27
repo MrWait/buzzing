@@ -53,6 +53,7 @@ enum AiLocalCmd {
   AI_LOCAL_SESSION_EXPORT = 191;
   AI_LOCAL_REVERT_FILE = 192;
   AI_LOCAL_FS_LIST = 193;
+  AI_LOCAL_FS_SEARCH = 194;
 }
 
 message AiLocalRequest {
@@ -311,6 +312,17 @@ message FsEntry {
 message FsList {
   repeated FsEntry entries = 1;
   string relative_path = 2;
+}
+
+message FsSearchRequest {
+  string workspace_path = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message FsSearchResult {
+  repeated FsEntry entries = 1;
+  bool truncated = 2;
 }
 
 message RevertFileRequest {

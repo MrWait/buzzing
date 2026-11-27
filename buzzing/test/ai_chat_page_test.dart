@@ -92,6 +92,22 @@ class _FakeAiService extends AiService {
   }
 
   @override
+  Future<FsSearchResult> fsSearch(
+    String workspacePath,
+    String query, {
+    int limit = 100,
+  }) async {
+    return FsSearchResult.create()
+      ..entries.add(
+        FsEntry.create()
+          ..name = 'main.rs'
+          ..path = '$workspacePath/src/main.rs'
+          ..isDir = false
+          ..sizeBytes = Int64(10),
+      );
+  }
+
+  @override
   Future<void> revertFile(
     String workspacePath,
     String path,
@@ -254,6 +270,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_upward));
     await tester.pumpAndSettle();
     expect(find.text('README.md'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'main');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('main.rs'), findsOneWidget);
   });
 
   testWidgets('settings lists runtime and providers', (tester) async {

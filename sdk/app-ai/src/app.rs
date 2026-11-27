@@ -852,6 +852,16 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             crate::config::write_permissions(&paths, &policy).map_err(err)?;
             Ok(Vec::new())
         }
+        pb::AiLocalCmd::AiLocalFsSearch => {
+            let req = pb::FsSearchRequest::decode(payload.as_slice())?;
+            let (entries, truncated) = crate::fs::search(
+                std::path::Path::new(&req.workspace_path),
+                &req.query,
+                req.limit,
+            )
+            .map_err(err)?;
+            Ok(pb::FsSearchResult { entries, truncated }.encode_to_vec())
+        }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
             let skills =
@@ -927,6 +937,7 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalSessionExport,
     Command::AiLocalRevertFile,
     Command::AiLocalFsList,
+    Command::AiLocalFsSearch,
 ];
 
 fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
@@ -967,6 +978,7 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalSessionExport => pb::AiLocalCmd::AiLocalSessionExport,
         Command::AiLocalRevertFile => pb::AiLocalCmd::AiLocalRevertFile,
         Command::AiLocalFsList => pb::AiLocalCmd::AiLocalFsList,
+        Command::AiLocalFsSearch => pb::AiLocalCmd::AiLocalFsSearch,
         _ => return None,
     })
 }
@@ -1192,6 +1204,7 @@ mod tests {
             pb::AiLocalCmd::AiLocalSkillRemove => Command::AiLocalSkillRemove,
             pb::AiLocalCmd::AiLocalRevertFile => Command::AiLocalRevertFile,
             pb::AiLocalCmd::AiLocalFsList => Command::AiLocalFsList,
+            pb::AiLocalCmd::AiLocalFsSearch => Command::AiLocalFsSearch,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -1316,6 +1329,34 @@ mod tests {
         )
         .await;
         assert_eq!(response.code, 0);
+    }
+
+    #[tokio::test]
+    async fn ffi_fs_search_finds_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(workspace.join("src")).unwrap();
+        std::fs::write(workspace.join("src/main.rs"), "fn main() {}").unwrap();
+        std::fs::write(workspace.join("README.md"), "hi").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalFsSearch,
+            pb::FsSearchRequest {
+                workspace_path: workspace.display().to_string(),
+                query: "main".into(),
+                limit: 10,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let result = pb::FsSearchResult::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(result.entries.len(), 1);
+        assert_eq!(result.entries[0].name, "main.rs");
+        assert!(!result.truncated);
     }
 
     #[tokio::test]

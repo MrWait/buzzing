@@ -4,6 +4,7 @@ pub mod attachment;
 pub mod config;
 pub mod error;
 pub mod event;
+pub mod fs;
 pub mod history;
 pub mod keychain;
 pub mod m0;

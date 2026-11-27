@@ -862,6 +862,9 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiPermHint => '高风险命令（rm -rf / sudo / force push）始终拒绝。';
 	@override String get aiSaveSkill => '存为 Skill';
 	@override String get aiSaveSkillHint => '从当前对话生成 SKILL.md，可编辑后保存到工作区。';
+	@override String get aiSearchFiles => '搜索文件';
+	@override String get aiNoMatches => '没有匹配的文件';
+	@override String get aiSearchTruncated => '结果已截断';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1698,6 +1701,9 @@ extension on TranslationsZh {
 			'aiPermHint' => '高风险命令（rm -rf / sudo / force push）始终拒绝。',
 			'aiSaveSkill' => '存为 Skill',
 			'aiSaveSkillHint' => '从当前对话生成 SKILL.md，可编辑后保存到工作区。',
+			'aiSearchFiles' => '搜索文件',
+			'aiNoMatches' => '没有匹配的文件',
+			'aiSearchTruncated' => '结果已截断',
 			_ => null,
 		};
 	}

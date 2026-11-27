@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/service/ai_error.dart';
@@ -25,11 +27,62 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
   List<FsEntry> _entries = const [];
   bool _busy = false;
   String? _error;
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+  List<FsEntry> _results = const [];
+  bool _truncated = false;
+  bool _searching = false;
 
   @override
   void initState() {
     super.initState();
     _load('');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      _runSearch(value.trim());
+    });
+  }
+
+  Future<void> _runSearch(String query) async {
+    if (!mounted) return;
+    if (query.isEmpty) {
+      setState(() {
+        _query = '';
+        _results = const [];
+        _truncated = false;
+        _searching = false;
+      });
+      return;
+    }
+    setState(() {
+      _query = query;
+      _searching = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.ai.fsSearch(widget.workspace, query);
+      if (!mounted) return;
+      setState(() {
+        _results = result.entries;
+        _truncated = result.truncated;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
   }
 
   Future<void> _load(String relative) async {
@@ -43,6 +96,10 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
       setState(() {
         _relative = relative;
         _entries = list.entries;
+        _search.clear();
+        _query = '';
+        _results = const [];
+        _truncated = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -82,7 +139,8 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final total = _entries.length;
+    final visible = _query.isEmpty ? _entries : _results;
+    final total = visible.length;
     return AlertDialog(
       title: Row(
         children: [
@@ -117,13 +175,37 @@ class _AiFileBrowserDialogState extends State<AiFileBrowserDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
+            TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                hintText: t.aiSearchFiles,
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: _onQueryChanged,
+            ),
+            if (_searching) const LinearProgressIndicator(),
+            if (_query.isNotEmpty && _truncated)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  t.aiSearchTruncated,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: 8),
             Expanded(
-              child: _entries.isEmpty && !_busy
-                  ? Center(child: Text(t.aiEmptyDir))
+              child: (total == 0) && !_busy
+                  ? Center(
+                      child: Text(
+                        _query.isEmpty ? t.aiEmptyDir : t.aiNoMatches,
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: total,
                       itemBuilder: (context, index) {
-                        final entry = _entries[index];
+                        final entry = visible[index];
                         return ListTile(
                           dense: true,
                           leading: Icon(

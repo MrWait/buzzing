@@ -2513,6 +2513,15 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Generate SKILL.md from this conversation, edit it, then save to the workspace.'
 	String get aiSaveSkillHint => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.';
+
+	/// en: 'Search files'
+	String get aiSearchFiles => 'Search files';
+
+	/// en: 'No matching files'
+	String get aiNoMatches => 'No matching files';
+
+	/// en: 'Results truncated'
+	String get aiSearchTruncated => 'Results truncated';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3349,6 +3358,9 @@ extension on Translations {
 			'aiPermHint' => 'High-risk commands (rm -rf / sudo / force push) are always denied.',
 			'aiSaveSkill' => 'Save as skill',
 			'aiSaveSkillHint' => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.',
+			'aiSearchFiles' => 'Search files',
+			'aiNoMatches' => 'No matching files',
+			'aiSearchTruncated' => 'Results truncated',
 			_ => null,
 		};
 	}
