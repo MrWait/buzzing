@@ -768,5 +768,11 @@
   "aiVersion": "版本",
   "aiBinary": "可执行文件",
   "aiModels": "模型",
-  "aiRestartHint": "修改服务商后需要重启运行时才能生效。"
+  "aiRestartHint": "修改服务商后需要重启运行时才能生效。",
+  "aiPin": "置顶",
+  "aiUnpin": "取消置顶",
+  "aiDiagnose": "诊断",
+  "aiDiagnoseTitle": "运行时诊断",
+  "aiAttach": "添加附件",
+  "aiAttachHint": "小文本文件会内联，二进制文件按路径引用"
 }

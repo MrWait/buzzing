@@ -2351,6 +2351,24 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Restart the runtime after changing providers.'
 	String get aiRestartHint => 'Restart the runtime after changing providers.';
+
+	/// en: 'Pin'
+	String get aiPin => 'Pin';
+
+	/// en: 'Unpin'
+	String get aiUnpin => 'Unpin';
+
+	/// en: 'Diagnose'
+	String get aiDiagnose => 'Diagnose';
+
+	/// en: 'Runtime diagnostics'
+	String get aiDiagnoseTitle => 'Runtime diagnostics';
+
+	/// en: 'Attach file'
+	String get aiAttach => 'Attach file';
+
+	/// en: 'Small text files are inlined; binaries are referenced by path'
+	String get aiAttachHint => 'Small text files are inlined; binaries are referenced by path';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3133,6 +3151,12 @@ extension on Translations {
 			'aiBinary' => 'Binary',
 			'aiModels' => 'Models',
 			'aiRestartHint' => 'Restart the runtime after changing providers.',
+			'aiPin' => 'Pin',
+			'aiUnpin' => 'Unpin',
+			'aiDiagnose' => 'Diagnose',
+			'aiDiagnoseTitle' => 'Runtime diagnostics',
+			'aiAttach' => 'Attach file',
+			'aiAttachHint' => 'Small text files are inlined; binaries are referenced by path',
 			_ => null,
 		};
 	}

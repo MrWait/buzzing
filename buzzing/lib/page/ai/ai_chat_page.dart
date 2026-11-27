@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_service.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,12 +46,29 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   int? _streamingIndex;
   String _streamingText = '';
   bool _permissionOpen = false;
+  String _model = '';
+  String _mode = '';
+  final _attachments = <AttachmentRef>[];
 
   @override
   void initState() {
     super.initState();
     _ai = ref.read(aiServiceProvider);
     _events = _ai.events.listen(_onEvent);
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final config = await _ai.configGet(widget.sessionId);
+      if (!mounted) return;
+      setState(() {
+        _model = config.model;
+        _mode = config.mode;
+      });
+    } catch (_) {
+      // Session metadata is optional for the chat surface.
+    }
   }
 
   @override
@@ -176,16 +196,22 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
+    final attachments = List<AttachmentRef>.from(_attachments);
     setState(() {
       _messages.add(_ChatMessage(text, user: true));
       _input.clear();
+      _attachments.clear();
       _busy = true;
       _streamingIndex = null;
       _streamingText = '';
     });
     _scrollToBottom();
     try {
-      final result = await _ai.prompt(widget.sessionId, text);
+      final result = await _ai.prompt(
+        widget.sessionId,
+        text,
+        attachments: attachments,
+      );
       if (!mounted) return;
       setState(() {
         final finalText = _streamingText.isEmpty ? result.text : _streamingText;
@@ -204,6 +230,23 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
       _scrollToBottom();
+    }
+  }
+
+  Future<void> _pickFiles() async {
+    try {
+      final result = await FilePicker.pickFiles(allowMultiple: true);
+      if (result == null) return;
+      for (final file in result.files) {
+        final path = file.path;
+        if (path == null || path.isEmpty) continue;
+        final attachment = await _ai.attach(path);
+        if (!mounted) return;
+        setState(() => _attachments.add(attachment));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _messages.add(_ChatMessage(e.toString(), user: false)));
     }
   }
 
@@ -282,7 +325,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
           children: [
             Text(widget.title.isEmpty ? t.aiSession : widget.title),
             Text(
-              widget.workspace,
+              _model.isEmpty
+                  ? widget.workspace
+                  : '${widget.workspace} · $_model${_mode.isEmpty ? '' : ' · $_mode'}',
               style: Theme.of(context).textTheme.bodySmall,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -389,34 +434,72 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      decoration: InputDecoration(
-                        hintText: t.aiInputHint,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
+                  if (_attachments.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final attachment in _attachments)
+                            InputChip(
+                              avatar: const Icon(
+                                Icons.insert_drive_file,
+                                size: 16,
+                              ),
+                              label: Text(
+                                attachment.path
+                                    .split(Platform.pathSeparator)
+                                    .last,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              tooltip: attachment.path,
+                              onDeleted: () => setState(
+                                () => _attachments.remove(attachment),
+                              ),
+                            ),
+                        ],
                       ),
-                      minLines: 1,
-                      maxLines: 5,
-                      onSubmitted: (_) => _send(),
                     ),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: t.aiAttach,
+                        onPressed: _busy ? null : _pickFiles,
+                        icon: const Icon(Icons.attach_file),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _input,
+                          decoration: InputDecoration(
+                            hintText: t.aiInputHint,
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          minLines: 1,
+                          maxLines: 5,
+                          onSubmitted: (_) => _send(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_busy)
+                        IconButton.filledTonal(
+                          onPressed: () => _ai.cancel(widget.sessionId),
+                          icon: const Icon(Icons.stop),
+                          tooltip: t.aiStop,
+                        )
+                      else
+                        IconButton.filled(
+                          onPressed: _send,
+                          icon: const Icon(Icons.send),
+                          tooltip: t.aiSend,
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  if (_busy)
-                    IconButton.filledTonal(
-                      onPressed: () => _ai.cancel(widget.sessionId),
-                      icon: const Icon(Icons.stop),
-                      tooltip: t.aiStop,
-                    )
-                  else
-                    IconButton.filled(
-                      onPressed: _send,
-                      icon: const Icon(Icons.send),
-                      tooltip: t.aiSend,
-                    ),
                 ],
               ),
             ),

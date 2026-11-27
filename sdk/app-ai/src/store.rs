@@ -253,6 +253,17 @@ impl AiStore {
         Ok(())
     }
 
+    /// Update the pinned flag of a session index row.
+    pub fn set_session_pinned(&self, id: &str, pinned: bool) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_session_index SET pinned = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, pinned as i64, now_ms()],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
     pub fn delete_session_index(&self, id: &str) -> AiResult<()> {
         let conn = self.conn.inner().map_err(storage)?;
         conn.execute("DELETE FROM ai_session_index WHERE id = ?1", params![id])
@@ -457,6 +468,11 @@ mod tests {
         assert_eq!(sessions.len(), 1);
         assert_eq!(sessions[0].id, "ses_1");
         assert_eq!(sessions[0].pinned, false);
+        store.set_session_pinned("ses_1", true).unwrap();
+        let sessions = store.list_session_index(ws).unwrap();
+        assert!(sessions[0].pinned);
+        store.set_session_pinned("ses_1", false).unwrap();
+        assert!(!store.list_session_index(ws).unwrap()[0].pinned);
         assert_eq!(store.search_sessions("hell", 10).unwrap().len(), 1);
         assert_eq!(store.search_sessions("missing", 10).unwrap().len(), 0);
 

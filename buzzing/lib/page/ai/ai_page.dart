@@ -230,6 +230,26 @@ class _AiPageState extends ConsumerState<AiPage> {
     }
   }
 
+  Future<void> _togglePin(SessionSummary session) async {
+    try {
+      final updated = await _ai.setPinned(session.id, !session.pinned);
+      if (!mounted) return;
+      final next = [
+        for (final item in _sessions)
+          if (item.id == updated.id) updated else item,
+      ];
+      // Keep pinned sessions first, otherwise preserve the server order.
+      next.sort((a, b) {
+        if (a.pinned == b.pinned) return 0;
+        return a.pinned ? -1 : 1;
+      });
+      setState(() => _sessions = next);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
+  }
+
   Future<void> _export(SessionSummary session) async {
     final workspace = _workspace.text.trim();
     if (workspace.isEmpty) return;
@@ -372,7 +392,11 @@ class _AiPageState extends ConsumerState<AiPage> {
                     final session = sessions[index];
                     return Card(
                       child: ListTile(
-                        leading: const Icon(Icons.chat_bubble_outline),
+                        leading: Icon(
+                          session.pinned
+                              ? Icons.push_pin
+                              : Icons.chat_bubble_outline,
+                        ),
                         title: Text(
                           session.title.isEmpty ? session.id : session.title,
                           maxLines: 1,
@@ -386,6 +410,8 @@ class _AiPageState extends ConsumerState<AiPage> {
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) {
                             switch (action) {
+                              case 'pin':
+                                _togglePin(session);
                               case 'rename':
                                 _rename(session);
                               case 'fork':
@@ -397,6 +423,19 @@ class _AiPageState extends ConsumerState<AiPage> {
                             }
                           },
                           itemBuilder: (menuContext) => [
+                            PopupMenuItem(
+                              value: 'pin',
+                              child: ListTile(
+                                leading: Icon(
+                                  session.pinned
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined,
+                                ),
+                                title: Text(
+                                  session.pinned ? t.aiUnpin : t.aiPin,
+                                ),
+                              ),
+                            ),
                             PopupMenuItem(
                               value: 'rename',
                               child: ListTile(

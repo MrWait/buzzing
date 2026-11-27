@@ -808,6 +808,12 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiBinary => '可执行文件';
 	@override String get aiModels => '模型';
 	@override String get aiRestartHint => '修改服务商后需要重启运行时才能生效。';
+	@override String get aiPin => '置顶';
+	@override String get aiUnpin => '取消置顶';
+	@override String get aiDiagnose => '诊断';
+	@override String get aiDiagnoseTitle => '运行时诊断';
+	@override String get aiAttach => '添加附件';
+	@override String get aiAttachHint => '小文本文件会内联，二进制文件按路径引用';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1590,6 +1596,12 @@ extension on TranslationsZh {
 			'aiBinary' => '可执行文件',
 			'aiModels' => '模型',
 			'aiRestartHint' => '修改服务商后需要重启运行时才能生效。',
+			'aiPin' => '置顶',
+			'aiUnpin' => '取消置顶',
+			'aiDiagnose' => '诊断',
+			'aiDiagnoseTitle' => '运行时诊断',
+			'aiAttach' => '添加附件',
+			'aiAttachHint' => '小文本文件会内联，二进制文件按路径引用',
 			_ => null,
 		};
 	}

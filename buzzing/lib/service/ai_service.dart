@@ -163,10 +163,21 @@ class AiService {
     return Workspace.fromBuffer(bytes);
   }
 
-  Future<PromptResult> prompt(String sessionId, String text) async {
+  Future<AttachmentRef> attach(String path) async {
+    final request = AttachmentAddRequest.create()..path = path;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_ATTACHMENT_ADD, request);
+    return AttachmentRef.fromBuffer(bytes);
+  }
+
+  Future<PromptResult> prompt(
+    String sessionId,
+    String text, {
+    List<AttachmentRef> attachments = const [],
+  }) async {
     final request = PromptRequest.create()
       ..sessionId = sessionId
-      ..text = text;
+      ..text = text
+      ..attachments.addAll(attachments);
     final bytes = await _invoke(AiLocalCmd.AI_LOCAL_PROMPT_SEND, request);
     return PromptResult.fromBuffer(bytes);
   }
@@ -181,6 +192,40 @@ class AiService {
       ..requestId = requestId
       ..optionId = optionId;
     await _invoke(AiLocalCmd.AI_LOCAL_PERMISSION_REPLY, request);
+  }
+
+  Future<ConfigResult> configGet(String sessionId) async {
+    final request = ConfigGet.create()..sessionId = sessionId;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_CONFIG_GET, request);
+    return ConfigResult.fromBuffer(bytes);
+  }
+
+  Future<void> configSet(
+    String sessionId, {
+    required String configId,
+    required String value,
+  }) async {
+    final request = ConfigSet.create()
+      ..sessionId = sessionId
+      ..configId = configId
+      ..value = value;
+    await _invoke(AiLocalCmd.AI_LOCAL_CONFIG_SET, request);
+  }
+
+  Future<String> runtimeDiagnose() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_RUNTIME_DIAGNOSE,
+      DiagnoseResult.create(),
+    );
+    return DiagnoseResult.fromBuffer(bytes).json;
+  }
+
+  Future<SessionSummary> setPinned(String sessionId, bool pinned) async {
+    final request = SessionPinRequest.create()
+      ..sessionId = sessionId
+      ..pinned = pinned;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_PIN, request);
+    return SessionSummary.fromBuffer(bytes);
   }
 
   Future<SessionSummary> rename(String sessionId, String title) async {

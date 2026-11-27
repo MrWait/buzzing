@@ -197,6 +197,65 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             app.stop_runtime().await;
             Ok(Vec::new())
         }
+        pb::AiLocalCmd::AiLocalRuntimeDiagnose => {
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let paths = app.runtime_paths().map_err(err)?;
+            let home = std::env::var("HOME").unwrap_or_default();
+            let redact = |value: &str| -> String {
+                if home.is_empty() {
+                    value.to_string()
+                } else {
+                    value.replace(&home, "~")
+                }
+            };
+            let registry = ProviderRegistry::load(&paths).unwrap_or_default();
+            let keychain = KeychainStore::new();
+            let providers: Vec<Value> = registry
+                .providers
+                .iter()
+                .map(|p| {
+                    json!({
+                        "id": p.id,
+                        "base_url": p.base_url,
+                        "has_key": p.load_key(&keychain).ok().flatten().is_some(),
+                        "models": p.models.len(),
+                    })
+                })
+                .collect();
+            let workspaces = state.store.list_workspaces().unwrap_or_default();
+            let mut session_count = 0;
+            for workspace in &workspaces {
+                session_count += state
+                    .store
+                    .list_session_index(workspace.id)
+                    .map(|rows| rows.len())
+                    .unwrap_or(0);
+            }
+            let status = state.supervisor.status();
+            let diagnose = json!({
+                "runtime": {
+                    "state": status.as_str(),
+                    "version": state.supervisor.version(),
+                    "bin": redact(&state.supervisor.bin().display().to_string()),
+                    "error": match status {
+                        RuntimeStatus::Unavailable(e) | RuntimeStatus::Crashed(e) => e.clone(),
+                        _ => String::new(),
+                    },
+                },
+                "capabilities": state.supervisor.capabilities(),
+                "paths": {
+                    "root": redact(&paths.root.display().to_string()),
+                    "logs": redact(&paths.log_dir.display().to_string()),
+                },
+                "providers": providers,
+                "workspaces": workspaces.len(),
+                "sessions": session_count,
+                "permission_mode": "manual",
+            });
+            let text = serde_json::to_string_pretty(&diagnose).unwrap_or_default();
+            Ok(pb::DiagnoseResult { json: text }.encode_to_vec())
+        }
         pb::AiLocalCmd::AiLocalSessionCreate => {
             let req = pb::SessionCreateRequest::decode(payload.as_slice())?;
             let mut guard = app.ensure_state().await.map_err(err)?;
@@ -238,9 +297,18 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 .supervisor
                 .client_mut()
                 .ok_or_else(|| anyhow!("runtime client missing"))?;
+            let mut files = Vec::new();
+            for reference in &req.attachments {
+                files.push(
+                    crate::attachment::inspect(std::path::Path::new(&reference.path))
+                        .map_err(err)?,
+                );
+            }
+            let prompt_text =
+                crate::attachment::append_to_prompt(&req.text, &files).map_err(err)?;
             let (result, text) = state
                 .sessions
-                .prompt_with_text(client, &req.session_id, &req.text)
+                .prompt_with_text(client, &req.session_id, &prompt_text)
                 .await
                 .map_err(err)?;
             Ok(prompt_result(&result, &text).encode_to_vec())
@@ -261,6 +329,16 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 }))
                 .map_err(|_| anyhow!("runtime writer closed"))?;
             Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalSessionPin => {
+            let req = pb::SessionPinRequest::decode(payload.as_slice())?;
+            let mut guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let summary = state
+                .sessions
+                .set_pinned(&req.session_id, req.pinned)
+                .map_err(err)?;
+            Ok(summary_to_proto(&summary).encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalSessionRename => {
             let req = pb::SessionRenameRequest::decode(payload.as_slice())?;
@@ -344,6 +422,22 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 let _ = tx.send(outcome);
             }
             Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalConfigGet => {
+            let req = pb::ConfigGet::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let row = state
+                .store
+                .get_session_index(&req.session_id)
+                .map_err(err)?
+                .ok_or_else(|| anyhow!("session not found"))?;
+            Ok(pb::ConfigResult {
+                model: row.model.unwrap_or_default(),
+                mode: row.mode.unwrap_or_default(),
+                config_json: "{}".into(),
+            }
+            .encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalConfigSet => {
             let req = pb::ConfigSet::decode(payload.as_slice())?;
@@ -562,6 +656,22 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             };
             Ok(result.encode_to_vec())
         }
+        pb::AiLocalCmd::AiLocalAttachmentAdd => {
+            let req = pb::AttachmentAddRequest::decode(payload.as_slice())?;
+            let attachment =
+                crate::attachment::inspect(std::path::Path::new(&req.path)).map_err(err)?;
+            Ok(pb::AttachmentRef {
+                path: attachment.path,
+                mime: attachment.mime,
+                size_bytes: attachment.size_bytes,
+                sha256: attachment.sha256,
+            }
+            .encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalAttachmentRemove => {
+            // Attachments live in the composer; nothing to persist here.
+            Ok(Vec::new())
+        }
         _ => Err(anyhow!("AI local command not implemented")),
     }
 }
@@ -576,6 +686,7 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalSessionDelete,
     Command::AiLocalSessionFork,
     Command::AiLocalSessionRename,
+    Command::AiLocalSessionPin,
     Command::AiLocalPromptSend,
     Command::AiLocalPromptCancel,
     Command::AiLocalPermissionReply,
@@ -611,6 +722,7 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalSessionDelete => pb::AiLocalCmd::AiLocalSessionDelete,
         Command::AiLocalSessionFork => pb::AiLocalCmd::AiLocalSessionFork,
         Command::AiLocalSessionRename => pb::AiLocalCmd::AiLocalSessionRename,
+        Command::AiLocalSessionPin => pb::AiLocalCmd::AiLocalSessionPin,
         Command::AiLocalPromptSend => pb::AiLocalCmd::AiLocalPromptSend,
         Command::AiLocalPromptCancel => pb::AiLocalCmd::AiLocalPromptCancel,
         Command::AiLocalPermissionReply => pb::AiLocalCmd::AiLocalPermissionReply,
@@ -798,7 +910,11 @@ mod tests {
             pb::AiLocalCmd::AiLocalModelList => Command::AiLocalModelList,
             pb::AiLocalCmd::AiLocalSessionCreate => Command::AiLocalSessionCreate,
             pb::AiLocalCmd::AiLocalSessionList => Command::AiLocalSessionList,
+            pb::AiLocalCmd::AiLocalSessionPin => Command::AiLocalSessionPin,
+            pb::AiLocalCmd::AiLocalConfigGet => Command::AiLocalConfigGet,
+            pb::AiLocalCmd::AiLocalRuntimeDiagnose => Command::AiLocalRuntimeDiagnose,
             pb::AiLocalCmd::AiLocalPromptSend => Command::AiLocalPromptSend,
+            pb::AiLocalCmd::AiLocalAttachmentAdd => Command::AiLocalAttachmentAdd,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -818,6 +934,46 @@ mod tests {
         assert_eq!(local.event_type, "agent_message_chunk");
         assert_eq!(local.session_id, "ses_1");
         assert!(local.payload_json.contains("hello"));
+    }
+
+    #[tokio::test]
+    async fn ffi_attachment_add_validates_local_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let file = temp.path().join("note.md");
+        std::fs::write(&file, "hello").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalAttachmentAdd,
+            pb::AttachmentAddRequest {
+                path: file.display().to_string(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let attachment = pb::AttachmentRef::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(attachment.mime, "text/markdown");
+        assert_eq!(attachment.size_bytes, 5);
+        assert_eq!(attachment.sha256.len(), 64);
+
+        let request = pb::AiLocalRequest {
+            cmd: pb::AiLocalCmd::AiLocalAttachmentAdd as i32,
+            payload: pb::AttachmentAddRequest {
+                path: temp.path().join("missing.txt").display().to_string(),
+            }
+            .encode_to_vec(),
+        };
+        let (code, _) = ai
+            .on_ffi_command(
+                Command::AiLocalAttachmentAdd as i32,
+                &request.encode_to_vec(),
+            )
+            .await
+            .unwrap();
+        assert_ne!(code, 200);
     }
 
     #[tokio::test]
@@ -909,6 +1065,40 @@ mod tests {
         assert_eq!(response.code, 0);
         let summary = pb::SessionSummary::decode(response.payload.as_slice()).unwrap();
         assert!(!summary.id.is_empty());
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalConfigGet,
+            pb::ConfigGet {
+                session_id: summary.id.clone(),
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let config = pb::ConfigResult::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(config.model, "opencode/deepseek-v4.1-flash-free");
+        assert_eq!(config.mode, "build");
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalSessionPin,
+            pb::SessionPinRequest {
+                session_id: summary.id.clone(),
+                pinned: true,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let pinned = pb::SessionSummary::decode(response.payload.as_slice()).unwrap();
+        assert!(pinned.pinned);
+
+        let response = call(&ai, pb::AiLocalCmd::AiLocalRuntimeDiagnose, Vec::new()).await;
+        assert_eq!(response.code, 0);
+        let diagnose = pb::DiagnoseResult::decode(response.payload.as_slice()).unwrap();
+        assert!(diagnose.json.contains("runtime"));
+        assert!(!diagnose.json.contains("FFI_OK"));
 
         let prompt = pb::PromptRequest {
             session_id: summary.id.clone(),

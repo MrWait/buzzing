@@ -3,6 +3,7 @@ import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/service/ai_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Runtime diagnostics and BYOK provider settings. Keys are written to the OS
@@ -62,6 +63,47 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       setState(() => _status = status);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.aiRuntimeRestarted)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _diagnose() async {
+    setState(() => _busy = true);
+    try {
+      final json = await _ai.runtimeDiagnose();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(t.aiDiagnoseTitle),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                json,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: json));
+                Navigator.pop(dialogContext);
+              },
+              child: Text(t.aiCopy),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t.close),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -264,6 +306,12 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                         ),
                       ),
                       const Spacer(),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _diagnose,
+                        icon: const Icon(Icons.medical_information_outlined),
+                        label: Text(t.aiDiagnose),
+                      ),
+                      const SizedBox(width: 8),
                       OutlinedButton.icon(
                         onPressed: _busy ? null : _restart,
                         icon: const Icon(Icons.restart_alt),

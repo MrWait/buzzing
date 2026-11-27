@@ -768,5 +768,11 @@
   "aiVersion": "Version",
   "aiBinary": "Binary",
   "aiModels": "Models",
-  "aiRestartHint": "Restart the runtime after changing providers."
+  "aiRestartHint": "Restart the runtime after changing providers.",
+  "aiPin": "Pin",
+  "aiUnpin": "Unpin",
+  "aiDiagnose": "Diagnose",
+  "aiDiagnoseTitle": "Runtime diagnostics",
+  "aiAttach": "Attach file",
+  "aiAttachHint": "Small text files are inlined; binaries are referenced by path"
 }

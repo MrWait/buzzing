@@ -185,6 +185,15 @@ impl SessionManager {
         Ok(row.into())
     }
 
+    pub fn set_pinned(&self, session_id: &str, pinned: bool) -> AiResult<SessionSummary> {
+        self.store.set_session_pinned(session_id, pinned)?;
+        let row = self
+            .store
+            .get_session_index(session_id)?
+            .ok_or_else(|| AiError::Storage("pinned session index missing".into()))?;
+        Ok(row.into())
+    }
+
     pub async fn delete(&self, client: &AcpClient, session_id: &str) -> AiResult<()> {
         client
             .delete_session(session_id)

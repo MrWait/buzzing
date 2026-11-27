@@ -1,5 +1,6 @@
 pub mod acp;
 pub mod app;
+pub mod attachment;
 pub mod config;
 pub mod error;
 pub mod event;
