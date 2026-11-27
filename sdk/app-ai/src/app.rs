@@ -201,12 +201,12 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
                 .supervisor
                 .client_mut()
                 .ok_or_else(|| anyhow!("runtime client missing"))?;
-            let result = state
+            let (result, text) = state
                 .sessions
-                .prompt(client, &req.session_id, &req.text)
+                .prompt_with_text(client, &req.session_id, &req.text)
                 .await
                 .map_err(err)?;
-            Ok(prompt_result(&result).encode_to_vec())
+            Ok(prompt_result(&result, &text).encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalPromptCancel => {
             let req = pb::SessionRef::decode(payload.as_slice())?;
@@ -469,7 +469,7 @@ fn summary_to_proto(summary: &SessionSummary) -> pb::SessionSummary {
     }
 }
 
-fn prompt_result(value: &serde_json::Value) -> pb::PromptResult {
+fn prompt_result(value: &serde_json::Value, text: &str) -> pb::PromptResult {
     let usage = value.get("usage").map(|usage| pb::Usage {
         input_tokens: usage
             .get("inputTokens")
@@ -493,6 +493,7 @@ fn prompt_result(value: &serde_json::Value) -> pb::PromptResult {
             .unwrap_or_default()
             .to_string(),
         usage,
+        text: text.to_string(),
     }
 }
 

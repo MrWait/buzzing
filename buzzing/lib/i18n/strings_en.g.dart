@@ -20,20 +20,21 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	Translations({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
 		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
-		  $meta = meta ?? TranslationMetadata(
+		  _meta = meta ?? TranslationMetadata(
 		    locale: AppLocale.en,
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
 		  ) {
-		$meta.setFlatMapFunction(_flatMapFunction);
+		_meta.setFlatMapFunction(_flatMapFunction);
 	}
 
 	/// Metadata for the translations of <en>.
-	@override final TranslationMetadata<AppLocale, Translations> $meta;
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
 
 	/// Access flat map
-	dynamic operator[](String key) => $meta.getTranslation(key);
+	dynamic operator[](String key) => _meta.getTranslation(key);
 
 	late final Translations _root = this; // ignore: unused_field
 
@@ -2179,6 +2180,60 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Translate'
 	String get translate => 'Translate';
+
+	/// en: 'AI Work'
+	String get aiWork => 'AI Work';
+
+	/// en: 'Runtime not started'
+	String get aiRuntimeNotStarted => 'Runtime not started';
+
+	/// en: 'Starting runtime'
+	String get aiRuntimeStarting => 'Starting runtime';
+
+	/// en: 'Runtime ready'
+	String get aiRuntimeReady => 'Runtime ready';
+
+	/// en: 'Runtime unavailable'
+	String get aiRuntimeUnavailable => 'Runtime unavailable';
+
+	/// en: 'Workspace'
+	String get aiWorkspace => 'Workspace';
+
+	/// en: 'Enter a local project directory'
+	String get aiWorkspaceHint => 'Enter a local project directory';
+
+	/// en: 'Open'
+	String get aiOpen => 'Open';
+
+	/// en: 'Refresh'
+	String get aiRefresh => 'Refresh';
+
+	/// en: 'New session'
+	String get aiNewSession => 'New session';
+
+	/// en: 'No sessions'
+	String get aiNoSessions => 'No sessions';
+
+	/// en: 'Session'
+	String get aiSession => 'Session';
+
+	/// en: 'Send'
+	String get aiSend => 'Send';
+
+	/// en: 'Type an instruction, Enter to send'
+	String get aiInputHint => 'Type an instruction, Enter to send';
+
+	/// en: '(no reply text)'
+	String get aiNoText => '(no reply text)';
+
+	/// en: 'Working...'
+	String get aiThinking => 'Working...';
+
+	/// en: 'Something went wrong'
+	String get aiError => 'Something went wrong';
+
+	/// en: 'Export'
+	String get aiExport => 'Export';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -2904,6 +2959,24 @@ extension on Translations {
 			'pending' => 'Pending',
 			'sent' => 'Sent',
 			'translate' => 'Translate',
+			'aiWork' => 'AI Work',
+			'aiRuntimeNotStarted' => 'Runtime not started',
+			'aiRuntimeStarting' => 'Starting runtime',
+			'aiRuntimeReady' => 'Runtime ready',
+			'aiRuntimeUnavailable' => 'Runtime unavailable',
+			'aiWorkspace' => 'Workspace',
+			'aiWorkspaceHint' => 'Enter a local project directory',
+			'aiOpen' => 'Open',
+			'aiRefresh' => 'Refresh',
+			'aiNewSession' => 'New session',
+			'aiNoSessions' => 'No sessions',
+			'aiSession' => 'Session',
+			'aiSend' => 'Send',
+			'aiInputHint' => 'Type an instruction, Enter to send',
+			'aiNoText' => '(no reply text)',
+			'aiThinking' => 'Working...',
+			'aiError' => 'Something went wrong',
+			'aiExport' => 'Export',
 			_ => null,
 		};
 	}

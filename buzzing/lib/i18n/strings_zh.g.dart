@@ -16,20 +16,21 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	TranslationsZh({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
 		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
-		  $meta = meta ?? TranslationMetadata(
+		  _meta = meta ?? TranslationMetadata(
 		    locale: AppLocale.zh,
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
 		  ) {
-		$meta.setFlatMapFunction(_flatMapFunction);
+		_meta.setFlatMapFunction(_flatMapFunction);
 	}
 
 	/// Metadata for the translations of <zh>.
-	@override final TranslationMetadata<AppLocale, Translations> $meta;
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
 
 	/// Access flat map
-	@override dynamic operator[](String key) => $meta.getTranslation(key);
+	@override dynamic operator[](String key) => _meta.getTranslation(key);
 
 	late final TranslationsZh _root = this; // ignore: unused_field
 
@@ -750,6 +751,24 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get pending => '待发送';
 	@override String get sent => '已发送';
 	@override String get translate => '翻译';
+	@override String get aiWork => 'AI Work';
+	@override String get aiRuntimeNotStarted => '运行时未启动';
+	@override String get aiRuntimeStarting => '运行时启动中';
+	@override String get aiRuntimeReady => '运行时就绪';
+	@override String get aiRuntimeUnavailable => '运行时不可用';
+	@override String get aiWorkspace => '工作区';
+	@override String get aiWorkspaceHint => '输入本地项目目录';
+	@override String get aiOpen => '打开';
+	@override String get aiRefresh => '刷新';
+	@override String get aiNewSession => '新建会话';
+	@override String get aiNoSessions => '暂无会话';
+	@override String get aiSession => '会话';
+	@override String get aiSend => '发送';
+	@override String get aiInputHint => '输入指令，Enter 发送';
+	@override String get aiNoText => '（无回复内容）';
+	@override String get aiThinking => '正在处理...';
+	@override String get aiError => '出错了';
+	@override String get aiExport => '导出';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1475,6 +1494,24 @@ extension on TranslationsZh {
 			'pending' => '待发送',
 			'sent' => '已发送',
 			'translate' => '翻译',
+			'aiWork' => 'AI Work',
+			'aiRuntimeNotStarted' => '运行时未启动',
+			'aiRuntimeStarting' => '运行时启动中',
+			'aiRuntimeReady' => '运行时就绪',
+			'aiRuntimeUnavailable' => '运行时不可用',
+			'aiWorkspace' => '工作区',
+			'aiWorkspaceHint' => '输入本地项目目录',
+			'aiOpen' => '打开',
+			'aiRefresh' => '刷新',
+			'aiNewSession' => '新建会话',
+			'aiNoSessions' => '暂无会话',
+			'aiSession' => '会话',
+			'aiSend' => '发送',
+			'aiInputHint' => '输入指令，Enter 发送',
+			'aiNoText' => '（无回复内容）',
+			'aiThinking' => '正在处理...',
+			'aiError' => '出错了',
+			'aiExport' => '导出',
 			_ => null,
 		};
 	}

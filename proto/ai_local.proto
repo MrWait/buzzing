@@ -118,6 +118,7 @@ message PromptRequest {
 message PromptResult {
   string stop_reason = 1;
   Usage usage = 2;
+  string text = 3;
 }
 
 message Usage {

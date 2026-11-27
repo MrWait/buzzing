@@ -236,6 +236,41 @@ impl SessionManager {
         }
     }
 
+    /// Send a prompt and collect the assistant text from the event stream.
+    /// The current ACP client returns a final response only; this helper drains
+    /// the queued `agent_message_chunk` events for a simple non-streaming UI.
+    pub async fn prompt_with_text(
+        &self,
+        client: &mut AcpClient,
+        session_id: &str,
+        text: &str,
+    ) -> AiResult<(Value, String)> {
+        self.store.update_session_status(session_id, "running")?;
+        let result = client
+            .prompt(session_id, text)
+            .await
+            .map_err(|e| AiError::RuntimeUnavailable(e.to_string()));
+        let events = Self::drain_events(client, Duration::from_millis(250)).await;
+        let agent_text: String = events
+            .iter()
+            .filter_map(|event| match event {
+                AcpEvent::AgentMessageChunk { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        self.store.touch_session(session_id)?;
+        match result {
+            Ok(value) => {
+                self.store.update_session_status(session_id, "idle")?;
+                Ok((value, agent_text))
+            }
+            Err(err) => {
+                let _ = self.store.update_session_status(session_id, "error");
+                Err(err)
+            }
+        }
+    }
+
     pub fn cancel(&self, client: &AcpClient, session_id: &str) -> AiResult<()> {
         client
             .cancel(session_id)

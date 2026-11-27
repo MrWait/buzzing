@@ -38,6 +38,7 @@ files = [
     "typing.proto",
     "search.proto",
     "timer.proto",
+    "ai_local.proto",
     "translate.proto",
     "openapp.proto",
     "setting.proto",

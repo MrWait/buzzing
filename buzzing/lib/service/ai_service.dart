@@ -1,0 +1,134 @@
+import 'dart:typed_data';
+
+import 'package:buzzing/controller/sdk_controller.dart';
+import 'package:buzzing/i18n/strings.g.dart';
+import 'package:buzzing/models/idl/ai_local.pb.dart';
+import 'package:buzzing/models/idl/command.pb.dart';
+import 'package:protobuf/protobuf.dart';
+
+/// Thin Flutter wrapper over the SDK's `invoke` entry for AI local commands.
+///
+/// Local AI commands use the 2100-2199 segment; the SDK maps them to
+/// `ai_local.proto` and returns an `AiLocalResponse`.
+class AiService {
+  AiService(this.sdk);
+
+  final SdkController sdk;
+
+  static const int _commandOffset = 2000;
+
+  Future<Uint8List> _invoke(AiLocalCmd cmd, GeneratedMessage request) async {
+    final command = Command.values.firstWhere(
+      (value) => value.value == cmd.value + _commandOffset,
+      orElse: () => throw AiException('AI command not registered: ${cmd.name}'),
+    );
+    final req = AiLocalRequest.create()
+      ..cmd = cmd
+      ..payload = request.writeToBuffer();
+    final result = await sdk.invokeAsync(command, req.writeToBuffer());
+    if (result.data == null) {
+      throw AiException(t.aiError);
+    }
+    final response = AiLocalResponse.fromBuffer(result.data!);
+    if (response.code != 0) {
+      throw AiException(
+        response.message.isEmpty ? t.aiError : response.message,
+      );
+    }
+    return Uint8List.fromList(response.payload);
+  }
+
+  Future<RuntimeStatus> runtimeStatus() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_RUNTIME_STATUS,
+      RuntimeStatus.create(),
+    );
+    return RuntimeStatus.fromBuffer(bytes);
+  }
+
+  Future<ModelList> modelList() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_MODEL_LIST,
+      ModelList.create(),
+    );
+    return ModelList.fromBuffer(bytes);
+  }
+
+  Future<WorkspaceList> workspaceList() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_WORKSPACE_LIST,
+      WorkspaceList.create(),
+    );
+    return WorkspaceList.fromBuffer(bytes);
+  }
+
+  Future<SessionList> sessionList(String workspacePath) async {
+    final request = SessionListRequest.create()..workspacePath = workspacePath;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_LIST, request);
+    return SessionList.fromBuffer(bytes);
+  }
+
+  Future<SessionSummary> sessionCreate({
+    required String workspacePath,
+    required String model,
+    required String mode,
+  }) async {
+    final request = SessionCreateRequest.create()
+      ..workspacePath = workspacePath
+      ..model = model
+      ..mode = mode;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_CREATE, request);
+    return SessionSummary.fromBuffer(bytes);
+  }
+
+  Future<PromptResult> prompt(String sessionId, String text) async {
+    final request = PromptRequest.create()
+      ..sessionId = sessionId
+      ..text = text;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_PROMPT_SEND, request);
+    return PromptResult.fromBuffer(bytes);
+  }
+
+  Future<void> cancel(String sessionId) async {
+    final request = SessionRef.create()..sessionId = sessionId;
+    await _invoke(AiLocalCmd.AI_LOCAL_PROMPT_CANCEL, request);
+  }
+
+  Future<SessionSummary> rename(String sessionId, String title) async {
+    final request = SessionRenameRequest.create()
+      ..sessionId = sessionId
+      ..title = title;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_RENAME, request);
+    return SessionSummary.fromBuffer(bytes);
+  }
+
+  Future<void> delete(String sessionId) async {
+    final request = SessionRef.create()..sessionId = sessionId;
+    await _invoke(AiLocalCmd.AI_LOCAL_SESSION_DELETE, request);
+  }
+
+  Future<HistorySearchResult> search(String query) async {
+    final request = HistorySearchRequest.create()
+      ..query = query
+      ..limit = 50;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_HISTORY_SEARCH, request);
+    return HistorySearchResult.fromBuffer(bytes);
+  }
+
+  Future<String> export(String sessionId, String workspacePath) async {
+    final request = SessionExportRequest.create()
+      ..sessionId = sessionId
+      ..workspacePath = workspacePath
+      ..format = 'markdown';
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_SESSION_EXPORT, request);
+    return String.fromCharCodes(bytes);
+  }
+}
+
+class AiException implements Exception {
+  AiException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
