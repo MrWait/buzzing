@@ -61,6 +61,7 @@ class _ChatMessage {
 class _AiChatPageState extends ConsumerState<AiChatPage> {
   late final AiService _ai;
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _messages = <_ChatMessage>[];
   bool _busy = false;
@@ -71,6 +72,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   String _model = '';
   String _mode = '';
   List<String> _modelOptions = const [];
+  List<SkillInfo> _skills = const [];
   final _attachments = <AttachmentRef>[];
   String? _lastUserText;
   Usage? _usage;
@@ -96,11 +98,15 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     try {
       final config = await _ai.configGet(widget.sessionId);
       final models = await _ai.modelList();
+      final skills = widget.workspace.isEmpty
+          ? SkillList.create()
+          : await _ai.skillList(widget.workspace);
       if (!mounted) return;
       setState(() {
         _model = config.model;
         _mode = config.mode;
         _modelOptions = models.models.map((m) => m.id).toList();
+        _skills = skills.skills.where((s) => s.enabled).toList();
       });
     } catch (_) {
       // Session metadata is optional for the chat surface.
@@ -141,6 +147,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   @override
   void dispose() {
     _events?.cancel();
+    _inputFocus.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -406,6 +413,42 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       if (mounted) setState(() => _busy = false);
       _scrollToBottom();
     }
+  }
+
+  Future<void> _pickSkill() async {
+    if (_skills.isEmpty) return;
+    final skill = await showDialog<SkillInfo>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(t.aiSkills),
+        children: [
+          for (final skill in _skills)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, skill),
+              child: ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(skill.name.isEmpty ? skill.id : skill.name),
+                subtitle: Text(
+                  skill.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (skill == null || !mounted) return;
+    final mention = '@${skill.id} ';
+    final text = _input.text;
+    final selection = _input.selection;
+    final offset = selection.isValid ? selection.start : text.length;
+    final next = text.replaceRange(offset, offset, mention);
+    _input.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: offset + mention.length),
+    );
+    _inputFocus.requestFocus();
   }
 
   Future<void> _pickFiles() async {
@@ -742,6 +785,12 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     ),
                   Row(
                     children: [
+                      if (_skills.isNotEmpty)
+                        IconButton(
+                          tooltip: t.aiSkills,
+                          onPressed: _busy ? null : _pickSkill,
+                          icon: const Icon(Icons.extension_outlined),
+                        ),
                       IconButton(
                         tooltip: t.aiAttach,
                         onPressed: _busy ? null : _pickFiles,
@@ -750,6 +799,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                       Expanded(
                         child: TextField(
                           controller: _input,
+                          focusNode: _inputFocus,
                           decoration: InputDecoration(
                             hintText: t.aiInputHint,
                             border: const OutlineInputBorder(),
