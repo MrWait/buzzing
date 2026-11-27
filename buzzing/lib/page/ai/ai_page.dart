@@ -27,7 +27,10 @@ class _AiPageState extends ConsumerState<AiPage> {
   final _search = TextEditingController();
   RuntimeStatus? _status;
   List<SessionSummary> _sessions = const [];
+  List<ModelInfo> _models = const [];
+  List<Workspace> _recent = const [];
   String _model = 'opencode/deepseek-v4.1-flash-free';
+  String _mode = 'build';
   bool _busy = false;
   String? _error;
 
@@ -71,14 +74,16 @@ class _AiPageState extends ConsumerState<AiPage> {
     try {
       final status = await _ai.runtimeStatus();
       final models = await _ai.modelList();
-      final defaultModel = models.models.isEmpty
+      final recent = await _ai.workspaceList();
+      final modelIds = models.models.map((m) => m.id).toList();
+      final defaultModel = modelIds.isEmpty
           ? _model
-          : models.models
-                .firstWhere(
-                  (m) => m.id.contains('deepseek-v4.1-flash-free'),
-                  orElse: () => models.models.first,
-                )
-                .id;
+          : modelIds.contains(_model)
+          ? _model
+          : (modelIds.firstWhere(
+              (id) => id.contains('deepseek-v4.1-flash-free'),
+              orElse: () => modelIds.first,
+            ));
       final workspace = _workspace.text.trim();
       if (workspace.isNotEmpty) {
         // Record the workspace in the recent list; failures here are not fatal.
@@ -92,6 +97,8 @@ class _AiPageState extends ConsumerState<AiPage> {
       if (!mounted) return;
       setState(() {
         _status = status;
+        _models = models.models;
+        _recent = recent.workspaces.take(8).toList();
         _model = defaultModel;
         _sessions = sessions.sessions;
       });
@@ -117,7 +124,7 @@ class _AiPageState extends ConsumerState<AiPage> {
       final session = await _ai.sessionCreate(
         workspacePath: workspace,
         model: _model,
-        mode: 'build',
+        mode: _mode,
       );
       if (!mounted) return;
       setState(() => _sessions = [..._sessions, session]);
@@ -352,6 +359,75 @@ class _AiPageState extends ConsumerState<AiPage> {
                 onPressed: _busy ? null : _create,
                 icon: const Icon(Icons.add),
                 label: Text(t.aiNewSession),
+              ),
+            ],
+          ),
+        ),
+        if (_recent.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(t.aiRecent, style: tt.bodySmall),
+                for (final workspace in _recent)
+                  ActionChip(
+                    avatar: const Icon(Icons.history, size: 16),
+                    label: Text(
+                      workspace.name.isEmpty ? workspace.path : workspace.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    tooltip: workspace.path,
+                    onPressed: () {
+                      _workspace.text = workspace.path;
+                      _refresh();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Row(
+            children: [
+              const Icon(Icons.memory, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _models.any((m) => m.id == _model) ? _model : null,
+                  hint: Text(_model),
+                  items: [
+                    for (final model in _models)
+                      DropdownMenuItem(
+                        value: model.id,
+                        child: Text(
+                          model.id,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _model = value);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(t.aiMode, style: tt.bodySmall),
+              const SizedBox(width: 6),
+              SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'build', label: Text(t.aiModeBuild)),
+                  ButtonSegment(value: 'plan', label: Text(t.aiModePlan)),
+                ],
+                selected: {_mode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    setState(() => _mode = selection.first),
               ),
             ],
           ),

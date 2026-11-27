@@ -783,5 +783,12 @@
   "aiErrStorage": "Local storage error. Restart the app and retry.",
   "aiRetry": "Retry",
   "aiTokens": "Tokens",
-  "aiContext": "Context"
+  "aiContext": "Context",
+  "aiRecent": "Recent workspaces",
+  "aiMode": "Mode",
+  "aiModeBuild": "Build",
+  "aiModePlan": "Plan",
+  "aiSwitchMode": "Switch mode",
+  "aiTool": "Tool",
+  "aiPlan": "Plan"
 }

@@ -393,6 +393,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn plan_mode_does_not_write_with_runtime() {
+        if std::env::var("M1_TEST_RUNTIME").is_err() {
+            return;
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        let work = temp.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let store = AiStore::open(&paths).unwrap();
+        let manager = SessionManager::new(store);
+
+        let mut supervisor = RuntimeSupervisor::new(paths).unwrap();
+        supervisor.start().await.unwrap();
+        let client = supervisor.client_mut().unwrap();
+        let summary = manager
+            .create(
+                client,
+                &work,
+                Some("opencode/deepseek-v4.1-flash-free"),
+                Some("plan"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(summary.mode.as_deref(), Some("plan"));
+        let response = manager
+            .prompt(
+                client,
+                &summary.id,
+                "Create a file named plan_should_not_write.txt containing hi.",
+            )
+            .await
+            .unwrap();
+        // Plan mode may answer without tools or refuse; either way it must not
+        // write the requested file.
+        assert!(response.get("stopReason").is_some());
+        assert!(!work.join("plan_should_not_write.txt").exists());
+        manager.delete(client, &summary.id).await.unwrap();
+        supervisor.stop().await;
+    }
+
+    #[tokio::test]
     async fn load_fork_and_cancel_with_runtime() {
         if std::env::var("M1_TEST_RUNTIME").is_err() {
             return;

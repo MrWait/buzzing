@@ -783,5 +783,12 @@
   "aiErrStorage": "本地存储异常，请重启应用后重试。",
   "aiRetry": "重试",
   "aiTokens": "Token",
-  "aiContext": "上下文"
+  "aiContext": "上下文",
+  "aiRecent": "最近工作区",
+  "aiMode": "模式",
+  "aiModeBuild": "Build",
+  "aiModePlan": "Plan",
+  "aiSwitchMode": "切换模式",
+  "aiTool": "工具",
+  "aiPlan": "计划"
 }

@@ -31,10 +31,17 @@ class AiChatPage extends ConsumerStatefulWidget {
   ConsumerState<AiChatPage> createState() => _AiChatPageState();
 }
 
+enum _MessageKind { user, assistant, tool, plan }
+
 class _ChatMessage {
-  _ChatMessage(this.text, {required this.user});
+  _ChatMessage(this.text, {required this.kind, this.detail = ''});
+
   final String text;
-  final bool user;
+  final _MessageKind kind;
+  final String detail;
+
+  bool get user => kind == _MessageKind.user;
+  bool get tool => kind == _MessageKind.tool;
 }
 
 class _AiChatPageState extends ConsumerState<AiChatPage> {
@@ -49,6 +56,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   bool _permissionOpen = false;
   String _model = '';
   String _mode = '';
+  List<String> _modelOptions = const [];
   final _attachments = <AttachmentRef>[];
   String? _lastUserText;
   Usage? _usage;
@@ -66,13 +74,46 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   Future<void> _loadConfig() async {
     try {
       final config = await _ai.configGet(widget.sessionId);
+      final models = await _ai.modelList();
       if (!mounted) return;
       setState(() {
         _model = config.model;
         _mode = config.mode;
+        _modelOptions = models.models.map((m) => m.id).toList();
       });
     } catch (_) {
       // Session metadata is optional for the chat surface.
+    }
+  }
+
+  Future<void> _switchMode() async {
+    final next = _mode == 'plan' ? 'build' : 'plan';
+    try {
+      await _ai.configSet(widget.sessionId, configId: 'mode', value: next);
+      if (!mounted) return;
+      setState(() => _mode = next);
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
+      );
+    }
+  }
+
+  Future<void> _switchModel(String model) async {
+    try {
+      await _ai.configSet(widget.sessionId, configId: 'model', value: model);
+      if (!mounted) return;
+      setState(() => _model = model);
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
+      );
     }
   }
 
@@ -94,14 +135,16 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       _streamingText += text;
       if (_streamingIndex == null) {
         setState(() {
-          _messages.add(_ChatMessage(_streamingText, user: false));
+          _messages.add(
+            _ChatMessage(_streamingText, kind: _MessageKind.assistant),
+          );
           _streamingIndex = _messages.length - 1;
         });
       } else {
         setState(() {
           _messages[_streamingIndex!] = _ChatMessage(
             _streamingText,
-            user: false,
+            kind: _MessageKind.assistant,
           );
         });
       }
@@ -109,10 +152,20 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } else if (event.eventType == 'tool_call' ||
         event.eventType == 'tool_call_update') {
       final tool = _payloadTool(event.payloadJson);
-      if (tool.isNotEmpty) {
-        setState(() => _messages.add(_ChatMessage(tool, user: false)));
+      if (tool != null) {
+        setState(
+          () => _messages.add(
+            _ChatMessage(
+              tool.title,
+              kind: _MessageKind.tool,
+              detail: tool.detail,
+            ),
+          ),
+        );
         _scrollToBottom();
       }
+    } else if (event.eventType == 'plan') {
+      _addPlan(event.payloadJson);
     } else if (event.eventType == 'usage') {
       try {
         final decoded = jsonDecode(event.payloadJson);
@@ -186,26 +239,51 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     }
   }
 
-  String _payloadTool(String payload) {
+  void _addPlan(String payload) {
     try {
       final decoded = jsonDecode(payload);
-      if (decoded is! Map) return '';
+      if (decoded is! Map) return;
+      final entries = decoded['Plan']?['entries'];
+      if (entries is! List || entries.isEmpty) return;
+      final lines = <String>[];
+      for (final entry in entries) {
+        if (entry is! Map) continue;
+        final status = entry['status']?.toString() ?? '';
+        final content = entry['content']?.toString() ?? '';
+        final icon = switch (status) {
+          'completed' => '✓',
+          'in_progress' => '▶',
+          _ => '•',
+        };
+        lines.add('$icon $content');
+      }
+      if (lines.isEmpty) return;
+      setState(
+        () => _messages.add(
+          _ChatMessage(
+            t.aiPlan,
+            kind: _MessageKind.plan,
+            detail: lines.join('\n'),
+          ),
+        ),
+      );
+      _scrollToBottom();
+    } catch (_) {}
+  }
+
+  ({String title, String detail})? _payloadTool(String payload) {
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return null;
       final call =
           decoded['ToolCall']?['call'] ?? decoded['ToolCallUpdate']?['call'];
-      if (call is! Map) return '';
-      final title = call['title'] ?? call['id'] ?? 'tool';
+      if (call is! Map) return null;
+      final title = call['title'] ?? call['kind'] ?? call['id'] ?? t.aiTool;
       final status = call['status'] ?? '';
-      final content = call['content'];
-      if (content is List) {
-        for (final item in content) {
-          if (item is Map && item['type'] == 'diff') {
-            return '[tool] $title $status · diff ${item['path']}';
-          }
-        }
-      }
-      return '[tool] $title $status';
+      final detail = const JsonEncoder.withIndent('  ').convert(call);
+      return (title: '$title · $status', detail: detail);
     } catch (_) {
-      return '';
+      return null;
     }
   }
 
@@ -227,7 +305,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   }) async {
     if (_busy) return;
     setState(() {
-      _messages.add(_ChatMessage(text, user: true));
+      _messages.add(_ChatMessage(text, kind: _MessageKind.user));
       _input.clear();
       _attachments.clear();
       _busy = true;
@@ -248,9 +326,12 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
         final finalText = _streamingText.isEmpty ? result.text : _streamingText;
         final textToShow = finalText.isEmpty ? t.aiNoText : finalText;
         if (_streamingIndex == null) {
-          _messages.add(_ChatMessage(textToShow, user: false));
+          _messages.add(_ChatMessage(textToShow, kind: _MessageKind.assistant));
         } else if (_streamingText.isEmpty) {
-          _messages[_streamingIndex!] = _ChatMessage(textToShow, user: false);
+          _messages[_streamingIndex!] = _ChatMessage(
+            textToShow,
+            kind: _MessageKind.assistant,
+          );
         }
         _streamingIndex = null;
         _streamingText = '';
@@ -259,7 +340,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -281,7 +364,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
       );
     }
   }
@@ -302,7 +387,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
       );
     }
   }
@@ -318,15 +405,17 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _messages.add(_ChatMessage(aiErrorMessage(e), user: false)),
+        () => _messages.add(
+          _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
+        ),
       );
     }
   }
 
   Future<void> _copyLast() async {
     final last = _messages.lastWhere(
-      (m) => !m.user && m.text.trim().isNotEmpty,
-      orElse: () => _ChatMessage('', user: false),
+      (m) => m.kind == _MessageKind.assistant && m.text.trim().isNotEmpty,
+      orElse: () => _ChatMessage('', kind: _MessageKind.assistant),
     );
     if (last.text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: last.text));
@@ -375,6 +464,24 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
           ],
         ),
         actions: [
+          if (_modelOptions.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: _model,
+              icon: const Icon(Icons.memory),
+              onSelected: _switchModel,
+              itemBuilder: (menuContext) => [
+                for (final model in _modelOptions)
+                  CheckedPopupMenuItem(
+                    value: model,
+                    checked: model == _model,
+                    child: Text(
+                      model,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
           PopupMenuButton<String>(
             onSelected: (action) {
               switch (action) {
@@ -386,6 +493,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                   _copyLast();
                 case 'retry':
                   _retry();
+                case 'mode':
+                  _switchMode();
               }
             },
             itemBuilder: (menuContext) => [
@@ -401,6 +510,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                 child: ListTile(
                   leading: const Icon(Icons.copy_all_outlined),
                   title: Text(t.aiExport),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'mode',
+                child: ListTile(
+                  leading: const Icon(Icons.swap_horiz),
+                  title: Text(_mode == 'plan' ? t.aiModeBuild : t.aiModePlan),
                 ),
               ),
               PopupMenuItem(
@@ -431,6 +547,45 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message = _messages[index];
+                if (message.kind == _MessageKind.plan) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: const Icon(Icons.checklist, size: 18),
+                      title: Text(
+                        message.text,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      subtitle: Text(message.detail),
+                    ),
+                  );
+                }
+                if (message.tool) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ExpansionTile(
+                      leading: const Icon(Icons.build_outlined, size: 18),
+                      title: Text(
+                        message.text,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SelectableText(
+                            message.detail,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 return Align(
                   alignment: message.user
                       ? Alignment.centerRight

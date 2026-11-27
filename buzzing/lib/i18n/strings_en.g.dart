@@ -2396,6 +2396,27 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Context'
 	String get aiContext => 'Context';
+
+	/// en: 'Recent workspaces'
+	String get aiRecent => 'Recent workspaces';
+
+	/// en: 'Mode'
+	String get aiMode => 'Mode';
+
+	/// en: 'Build'
+	String get aiModeBuild => 'Build';
+
+	/// en: 'Plan'
+	String get aiModePlan => 'Plan';
+
+	/// en: 'Switch mode'
+	String get aiSwitchMode => 'Switch mode';
+
+	/// en: 'Tool'
+	String get aiTool => 'Tool';
+
+	/// en: 'Plan'
+	String get aiPlan => 'Plan';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3193,6 +3214,13 @@ extension on Translations {
 			'aiRetry' => 'Retry',
 			'aiTokens' => 'Tokens',
 			'aiContext' => 'Context',
+			'aiRecent' => 'Recent workspaces',
+			'aiMode' => 'Mode',
+			'aiModeBuild' => 'Build',
+			'aiModePlan' => 'Plan',
+			'aiSwitchMode' => 'Switch mode',
+			'aiTool' => 'Tool',
+			'aiPlan' => 'Plan',
 			_ => null,
 		};
 	}

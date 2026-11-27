@@ -823,6 +823,13 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiRetry => '重试';
 	@override String get aiTokens => 'Token';
 	@override String get aiContext => '上下文';
+	@override String get aiRecent => '最近工作区';
+	@override String get aiMode => '模式';
+	@override String get aiModeBuild => 'Build';
+	@override String get aiModePlan => 'Plan';
+	@override String get aiSwitchMode => '切换模式';
+	@override String get aiTool => '工具';
+	@override String get aiPlan => '计划';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1620,6 +1627,13 @@ extension on TranslationsZh {
 			'aiRetry' => '重试',
 			'aiTokens' => 'Token',
 			'aiContext' => '上下文',
+			'aiRecent' => '最近工作区',
+			'aiMode' => '模式',
+			'aiModeBuild' => 'Build',
+			'aiModePlan' => 'Plan',
+			'aiSwitchMode' => '切换模式',
+			'aiTool' => '工具',
+			'aiPlan' => '计划',
 			_ => null,
 		};
 	}
