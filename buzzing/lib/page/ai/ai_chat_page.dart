@@ -505,6 +505,133 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     _inputFocus.requestFocus();
   }
 
+  String _slug(String value) {
+    final slug = value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    if (slug.length >= 3)
+      return slug.substring(0, slug.length > 40 ? 40 : slug.length);
+    return 'skill-${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  Future<void> _saveAsSkill() async {
+    final lastUser = _messages.lastWhere(
+      (m) => m.kind == _MessageKind.user && m.text.trim().isNotEmpty,
+      orElse: () => _ChatMessage('', kind: _MessageKind.user),
+    );
+    final lastAssistant = _messages.lastWhere(
+      (m) => m.kind == _MessageKind.assistant && m.text.trim().isNotEmpty,
+      orElse: () => _ChatMessage('', kind: _MessageKind.assistant),
+    );
+    final id = TextEditingController(
+      text: _slug(lastUser.text.isEmpty ? widget.title : lastUser.text),
+    );
+    final name = TextEditingController(
+      text: widget.title.isEmpty ? t.aiSaveSkill : widget.title,
+    );
+    final description = TextEditingController(
+      text: lastUser.text.isEmpty
+          ? t.aiSaveSkillHint
+          : lastUser.text.split('\n').first,
+    );
+    final content = TextEditingController(
+      text: [
+        t.aiSaveSkillHint,
+        '',
+        '## Example request',
+        lastUser.text,
+        '',
+        '## Expected result',
+        lastAssistant.text,
+      ].join('\n'),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.aiSaveSkill),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: id,
+                  decoration: InputDecoration(
+                    labelText: t.aiSkillId,
+                    hintText: t.aiSkillIdHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: name,
+                  decoration: InputDecoration(
+                    labelText: t.aiSkillName,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: description,
+                  decoration: InputDecoration(
+                    labelText: t.aiSkillDescription,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: content,
+                  minLines: 8,
+                  maxLines: 16,
+                  decoration: InputDecoration(
+                    labelText: t.aiSkillContent,
+                    border: const OutlineInputBorder(),
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await _ai.skillAdd(
+                  workspacePath: widget.workspace,
+                  id: id.text.trim(),
+                  name: name.text.trim(),
+                  description: description.text.trim(),
+                  content: content.text,
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } catch (e) {
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext)
+                    .showSnackBar(SnackBar(content: Text(aiErrorMessage(e))));
+              }
+            },
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+    id.dispose();
+    name.dispose();
+    description.dispose();
+    content.dispose();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiSkillSaved)));
+    }
+  }
+
   Future<void> _confirmRevert(_ToolDiff diff) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -694,6 +821,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                   _retry();
                 case 'mode':
                   _switchMode();
+                case 'skill':
+                  _saveAsSkill();
               }
             },
             itemBuilder: (menuContext) => [
@@ -709,6 +838,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                 child: ListTile(
                   leading: const Icon(Icons.copy_all_outlined),
                   title: Text(t.aiExport),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'skill',
+                child: ListTile(
+                  leading: const Icon(Icons.extension_outlined),
+                  title: Text(t.aiSaveSkill),
                 ),
               ),
               PopupMenuItem(

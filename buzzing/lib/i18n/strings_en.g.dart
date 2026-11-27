@@ -2507,6 +2507,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'High-risk commands (rm -rf / sudo / force push) are always denied.'
 	String get aiPermHint => 'High-risk commands (rm -rf / sudo / force push) are always denied.';
+
+	/// en: 'Save as skill'
+	String get aiSaveSkill => 'Save as skill';
+
+	/// en: 'Generate SKILL.md from this conversation, edit it, then save to the workspace.'
+	String get aiSaveSkillHint => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3341,6 +3347,8 @@ extension on Translations {
 			'aiPermDeny' => 'Deny',
 			'aiPermSaved' => 'Permission policy saved. Restart the runtime to apply.',
 			'aiPermHint' => 'High-risk commands (rm -rf / sudo / force push) are always denied.',
+			'aiSaveSkill' => 'Save as skill',
+			'aiSaveSkillHint' => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.',
 			_ => null,
 		};
 	}

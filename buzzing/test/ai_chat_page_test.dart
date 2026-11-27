@@ -15,6 +15,7 @@ class _FakeAiService extends AiService {
 
   final prompts = <String>[];
   final reverts = <String>[];
+  final skills = <SkillAddRequest>[];
 
   @override
   Future<ConfigResult> configGet(String sessionId) async {
@@ -37,6 +38,30 @@ class _FakeAiService extends AiService {
   @override
   Future<SkillList> skillList(String workspacePath) async {
     return SkillList.create();
+  }
+
+  @override
+  Future<SkillInfo> skillAdd({
+    required String workspacePath,
+    required String id,
+    required String name,
+    required String description,
+    required String content,
+  }) async {
+    skills.add(
+      SkillAddRequest.create()
+        ..workspacePath = workspacePath
+        ..id = id
+        ..name = name
+        ..description = description
+        ..content = content,
+    );
+    return SkillInfo.create()
+      ..id = id
+      ..name = name
+      ..description = description
+      ..content = content
+      ..enabled = true;
   }
 
   @override
@@ -179,6 +204,34 @@ void main() {
 
     expect(find.text('old question'), findsOneWidget);
     expect(find.text('old answer'), findsOneWidget);
+  });
+
+  testWidgets('saves the conversation as a skill', (tester) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(
+          home: AiChatPage(
+            sessionId: 'ses_1',
+            workspace: '/tmp/workspace',
+            title: 'Demo',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.aiSaveSkill));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, t.save));
+    await tester.pumpAndSettle();
+
+    expect(fake.skills, hasLength(1));
+    expect(fake.skills.first.id, isNotEmpty);
+    expect(fake.skills.first.workspacePath, '/tmp/workspace');
   });
 
   testWidgets('file browser navigates folders', (tester) async {

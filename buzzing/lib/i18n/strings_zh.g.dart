@@ -860,6 +860,8 @@ class TranslationsZh with BaseTranslations<AppLocale, Translations> implements T
 	@override String get aiPermDeny => '拒绝';
 	@override String get aiPermSaved => '权限策略已保存，重启运行时后生效';
 	@override String get aiPermHint => '高风险命令（rm -rf / sudo / force push）始终拒绝。';
+	@override String get aiSaveSkill => '存为 Skill';
+	@override String get aiSaveSkillHint => '从当前对话生成 SKILL.md，可编辑后保存到工作区。';
 }
 
 /// The flat map containing all translations for locale <zh>.
@@ -1694,6 +1696,8 @@ extension on TranslationsZh {
 			'aiPermDeny' => '拒绝',
 			'aiPermSaved' => '权限策略已保存，重启运行时后生效',
 			'aiPermHint' => '高风险命令（rm -rf / sudo / force push）始终拒绝。',
+			'aiSaveSkill' => '存为 Skill',
+			'aiSaveSkillHint' => '从当前对话生成 SKILL.md，可编辑后保存到工作区。',
 			_ => null,
 		};
 	}

@@ -820,5 +820,7 @@
   "aiPermAsk": "Ask",
   "aiPermDeny": "Deny",
   "aiPermSaved": "Permission policy saved. Restart the runtime to apply.",
-  "aiPermHint": "High-risk commands (rm -rf / sudo / force push) are always denied."
+  "aiPermHint": "High-risk commands (rm -rf / sudo / force push) are always denied.",
+  "aiSaveSkill": "Save as skill",
+  "aiSaveSkillHint": "Generate SKILL.md from this conversation, edit it, then save to the workspace."
 }
