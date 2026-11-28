@@ -389,6 +389,7 @@ impl AcpClient {
         let events = &mut self.events;
         let outcome = timeout(self.request_timeout, async {
             let mut collected = String::new();
+            let mut last_message_id: Option<String> = None;
             loop {
                 tokio::select! {
                     response = &mut rx => {
@@ -404,9 +405,18 @@ impl AcpClient {
                                         let grace = timeout(Duration::from_millis(500), async {
                                             let mut extra = String::new();
                                             while let Some(value) = events.recv().await {
-                                                if let Some(chunk) =
-                                                    agent_message_text(&value, session_id)
+                                                if let Some((message_id, chunk)) =
+                                                    agent_message_chunk(&value, session_id)
                                                 {
+                                                    if let Some(id) = message_id {
+                                                        if last_message_id.as_deref()
+                                                            != Some(id)
+                                                        {
+                                                            extra.clear();
+                                                            last_message_id =
+                                                                Some(id.to_string());
+                                                        }
+                                                    }
                                                     extra.push_str(chunk);
                                                 }
                                             }
@@ -428,7 +438,15 @@ impl AcpClient {
                     event = events.recv() => {
                         match event {
                             Some(value) => {
-                                if let Some(chunk) = agent_message_text(&value, session_id) {
+                                if let Some((message_id, chunk)) =
+                                    agent_message_chunk(&value, session_id)
+                                {
+                                    if let Some(id) = message_id {
+                                        if last_message_id.as_deref() != Some(id) {
+                                            collected.clear();
+                                            last_message_id = Some(id.to_string());
+                                        }
+                                    }
                                     collected.push_str(chunk);
                                 }
                             }
@@ -572,7 +590,10 @@ impl AcpClient {
     }
 }
 
-fn agent_message_text<'a>(value: &'a Value, session_id: &str) -> Option<&'a str> {
+fn agent_message_chunk<'a>(
+    value: &'a Value,
+    session_id: &str,
+) -> Option<(Option<&'a str>, &'a str)> {
     if value.get("method").and_then(Value::as_str) != Some("session/update") {
         return None;
     }
@@ -584,7 +605,10 @@ fn agent_message_text<'a>(value: &'a Value, session_id: &str) -> Option<&'a str>
     if update.get("sessionUpdate").and_then(Value::as_str) != Some("agent_message_chunk") {
         return None;
     }
-    update.get("content")?.get("text")?.as_str()
+    Some((
+        update.get("messageId").and_then(Value::as_str),
+        update.get("content")?.get("text")?.as_str()?,
+    ))
 }
 
 fn permission_reply(mode: PermissionMode, request: &Value) -> Option<Value> {

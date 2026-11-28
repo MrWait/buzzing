@@ -2564,6 +2564,105 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Switch workspace'
 	String get aiSwitchWorkspace => 'Switch workspace';
+
+	/// en: 'Global'
+	String get aiGlobal => 'Global';
+
+	/// en: 'Session panel'
+	String get aiInspector => 'Session panel';
+
+	/// en: 'Overview'
+	String get aiOverview => 'Overview';
+
+	/// en: 'Files'
+	String get aiFilesTab => 'Files';
+
+	/// en: 'Tools'
+	String get aiToolsTab => 'Tools';
+
+	/// en: 'Session info'
+	String get aiSessionInfo => 'Session info';
+
+	/// en: 'Status'
+	String get aiStatus => 'Status';
+
+	/// en: 'Tool calls'
+	String get aiToolCount => 'Tool calls';
+
+	/// en: 'Changed files'
+	String get aiChangedFiles => 'Changed files';
+
+	/// en: 'No file changes'
+	String get aiNoChanges => 'No file changes';
+
+	/// en: 'No tool calls'
+	String get aiNoTools => 'No tool calls';
+
+	/// en: 'AI Work, at your service'
+	String get aiNewTaskTitle => 'AI Work, at your service';
+
+	/// en: 'What can I do today? @ add context, / use skills or commands'
+	String get aiNewTaskHint => 'What can I do today? @ add context, / use skills or commands';
+
+	/// en: 'Select group'
+	String get aiSelectGroup => 'Select group';
+
+	/// en: 'Code'
+	String get aiTemplateCode => 'Code';
+
+	/// en: 'Analyze project'
+	String get aiTemplateAnalyze => 'Analyze project';
+
+	/// en: 'Write docs'
+	String get aiTemplateDoc => 'Write docs';
+
+	/// en: 'Debug'
+	String get aiTemplateDebug => 'Debug';
+
+	/// en: 'Injected: project tree'
+	String get aiInjectedTree => 'Injected: project tree';
+
+	/// en: 'Attached: README.md'
+	String get aiInjectedReadme => 'Attached: README.md';
+
+	/// en: 'Collapse sessions'
+	String get aiCollapseSidebar => 'Collapse sessions';
+
+	/// en: 'Expand sessions'
+	String get aiExpandSidebar => 'Expand sessions';
+
+	/// en: 'Remove group'
+	String get aiRemoveGroup => 'Remove group';
+
+	/// en: 'Rename group'
+	String get aiRenameGroup => 'Rename group';
+
+	/// en: 'Open folder'
+	String get aiOpenFolder => 'Open folder';
+
+	/// en: 'Group removed. Its sessions moved to Global.'
+	String get aiGroupRemoved => 'Group removed. Its sessions moved to Global.';
+
+	/// en: 'Removing this group moves its sessions to Global. No files are deleted. Continue?'
+	String get aiRemoveGroupConfirm => 'Removing this group moves its sessions to Global. No files are deleted. Continue?';
+
+	/// en: 'Group name'
+	String get aiGroupName => 'Group name';
+
+	/// en: 'Add group'
+	String get aiAddGroup => 'Add group';
+
+	/// en: 'No groups'
+	String get aiNoGroups => 'No groups';
+
+	/// en: 'Search results'
+	String get aiSearchResults => 'Search results';
+
+	/// en: 'AI-generated content. Please verify important information.'
+	String get aiDisclaimer => 'AI-generated content. Please verify important information.';
+
+	/// en: 'New task'
+	String get aiNewTask => 'New task';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -3417,6 +3516,39 @@ extension on Translations {
 			'aiInputPath' => 'Enter path',
 			'aiSelectSession' => 'Select a session or start a new one',
 			'aiSwitchWorkspace' => 'Switch workspace',
+			'aiGlobal' => 'Global',
+			'aiInspector' => 'Session panel',
+			'aiOverview' => 'Overview',
+			'aiFilesTab' => 'Files',
+			'aiToolsTab' => 'Tools',
+			'aiSessionInfo' => 'Session info',
+			'aiStatus' => 'Status',
+			'aiToolCount' => 'Tool calls',
+			'aiChangedFiles' => 'Changed files',
+			'aiNoChanges' => 'No file changes',
+			'aiNoTools' => 'No tool calls',
+			'aiNewTaskTitle' => 'AI Work, at your service',
+			'aiNewTaskHint' => 'What can I do today? @ add context, / use skills or commands',
+			'aiSelectGroup' => 'Select group',
+			'aiTemplateCode' => 'Code',
+			'aiTemplateAnalyze' => 'Analyze project',
+			'aiTemplateDoc' => 'Write docs',
+			'aiTemplateDebug' => 'Debug',
+			'aiInjectedTree' => 'Injected: project tree',
+			'aiInjectedReadme' => 'Attached: README.md',
+			'aiCollapseSidebar' => 'Collapse sessions',
+			'aiExpandSidebar' => 'Expand sessions',
+			'aiRemoveGroup' => 'Remove group',
+			'aiRenameGroup' => 'Rename group',
+			'aiOpenFolder' => 'Open folder',
+			'aiGroupRemoved' => 'Group removed. Its sessions moved to Global.',
+			'aiRemoveGroupConfirm' => 'Removing this group moves its sessions to Global. No files are deleted. Continue?',
+			'aiGroupName' => 'Group name',
+			'aiAddGroup' => 'Add group',
+			'aiNoGroups' => 'No groups',
+			'aiSearchResults' => 'Search results',
+			'aiDisclaimer' => 'AI-generated content. Please verify important information.',
+			'aiNewTask' => 'New task',
 			_ => null,
 		};
 	}

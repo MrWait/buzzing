@@ -136,6 +136,51 @@ class AiService {
     return ProviderTestResult.fromBuffer(bytes);
   }
 
+  Future<WorkspaceGroupList> workspaceGroups() async {
+    final bytes = await _invoke(
+      AiLocalCmd.AI_LOCAL_WORKSPACE_GROUPS,
+      WorkspaceGroupList.create(),
+    );
+    return WorkspaceGroupList.fromBuffer(bytes);
+  }
+
+  Future<void> workspacePin(String path, bool pinned) async {
+    final request = WorkspacePinRequest.create()
+      ..path = path
+      ..pinned = pinned;
+    await _invoke(AiLocalCmd.AI_LOCAL_WORKSPACE_PIN, request);
+  }
+
+  Future<void> workspaceRename(String path, String name) async {
+    final request = WorkspaceRenameRequest.create()
+      ..path = path
+      ..name = name;
+    await _invoke(AiLocalCmd.AI_LOCAL_WORKSPACE_RENAME, request);
+  }
+
+  Future<void> workspaceRemove(String path) async {
+    final request = WorkspaceRef.create()..path = path;
+    await _invoke(AiLocalCmd.AI_LOCAL_WORKSPACE_REMOVE, request);
+  }
+
+  Future<void> workspaceReveal(String path) async {
+    final request = WorkspaceRef.create()..path = path;
+    await _invoke(AiLocalCmd.AI_LOCAL_WORKSPACE_REVEAL, request);
+  }
+
+  Future<FsTreeResult> fsTree(
+    String workspacePath, {
+    int maxDepth = 2,
+    int maxEntries = 200,
+  }) async {
+    final request = FsTreeRequest.create()
+      ..workspacePath = workspacePath
+      ..maxDepth = maxDepth
+      ..maxEntries = maxEntries;
+    final bytes = await _invoke(AiLocalCmd.AI_LOCAL_FS_TREE, request);
+    return FsTreeResult.fromBuffer(bytes);
+  }
+
   Future<WorkspaceList> workspaceList() async {
     final bytes = await _invoke(
       AiLocalCmd.AI_LOCAL_WORKSPACE_LIST,

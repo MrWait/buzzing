@@ -34,6 +34,11 @@ enum AiLocalCmd {
   AI_LOCAL_WORKSPACE_OPEN = 150;
   AI_LOCAL_WORKSPACE_LIST = 151;
   AI_LOCAL_WORKSPACE_RECENT = 152;
+  AI_LOCAL_WORKSPACE_GROUPS = 153;
+  AI_LOCAL_WORKSPACE_PIN = 154;
+  AI_LOCAL_WORKSPACE_RENAME = 155;
+  AI_LOCAL_WORKSPACE_REMOVE = 156;
+  AI_LOCAL_WORKSPACE_REVEAL = 157;
 
   AI_LOCAL_MODEL_LIST = 160;
   AI_LOCAL_PROVIDER_TEST = 161;
@@ -55,6 +60,7 @@ enum AiLocalCmd {
   AI_LOCAL_FS_LIST = 193;
   AI_LOCAL_FS_SEARCH = 194;
   AI_LOCAL_FS_GREP = 195;
+  AI_LOCAL_FS_TREE = 196;
 }
 
 message AiLocalRequest {
@@ -204,10 +210,37 @@ message Workspace {
   string path = 1;
   string name = 2;
   int64 last_opened_at = 3;
+  int64 id = 4;
+  bool pinned = 5;
+  bool hidden = 6;
+  string kind = 7;
 }
 
 message WorkspaceList {
   repeated Workspace workspaces = 1;
+}
+
+message WorkspaceGroup {
+  Workspace workspace = 1;
+  repeated SessionSummary sessions = 2;
+}
+
+message WorkspaceGroupList {
+  repeated WorkspaceGroup groups = 1;
+}
+
+message WorkspacePinRequest {
+  string path = 1;
+  bool pinned = 2;
+}
+
+message WorkspaceRenameRequest {
+  string path = 1;
+  string name = 2;
+}
+
+message WorkspaceRef {
+  string path = 1;
 }
 
 message ModelInfo {
@@ -346,6 +379,23 @@ message FsGrepMatch {
 
 message FsGrepResult {
   repeated FsGrepMatch matches = 1;
+  bool truncated = 2;
+}
+
+message FsTreeRequest {
+  string workspace_path = 1;
+  int32 max_depth = 2;
+  int32 max_entries = 3;
+}
+
+message FsTreeEntry {
+  string path = 1;
+  bool is_dir = 2;
+  int32 depth = 3;
+}
+
+message FsTreeResult {
+  repeated FsTreeEntry entries = 1;
   bool truncated = 2;
 }
 

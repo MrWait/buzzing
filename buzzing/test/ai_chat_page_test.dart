@@ -18,6 +18,15 @@ class _FakeAiService extends AiService {
 
   final prompts = <String>[];
   final reverts = <String>[];
+  final sessions = <SessionSummary>[
+    SessionSummary.create()
+      ..id = 'ses_1'
+      ..workspaceId = Int64(2)
+      ..title = 'Existing session'
+      ..status = 'idle'
+      ..model = 'fake/model'
+      ..mode = 'build',
+  ];
   final skills = <SkillAddRequest>[];
   final skillListScopes = <String>[];
 
@@ -142,6 +151,52 @@ class _FakeAiService extends AiService {
   }
 
   @override
+  Future<WorkspaceGroupList> workspaceGroups() async {
+    return WorkspaceGroupList.create()
+      ..groups.addAll([
+        WorkspaceGroup.create()
+          ..workspace = (Workspace.create()
+            ..id = Int64(1)
+            ..path = '/tmp/global'
+            ..name = 'Global'
+            ..kind = 'global'),
+        WorkspaceGroup.create()
+          ..workspace = (Workspace.create()
+            ..id = Int64(2)
+            ..path = '/tmp/workspace'
+            ..name = 'workspace'
+            ..kind = 'project')
+          ..sessions.addAll(sessions),
+      ]);
+  }
+
+  @override
+  Future<HistorySearchResult> search(String query) async {
+    return HistorySearchResult.create()
+      ..sessions.addAll(
+        sessions.where(
+          (session) =>
+              session.title.toLowerCase().contains(query.toLowerCase()),
+        ),
+      );
+  }
+
+  @override
+  Future<FsTreeResult> fsTree(
+    String workspacePath, {
+    int maxDepth = 2,
+    int maxEntries = 200,
+  }) async {
+    return FsTreeResult.create()
+      ..entries.add(
+        FsTreeEntry.create()
+          ..path = 'src/main.rs'
+          ..isDir = false
+          ..depth = 2,
+      );
+  }
+
+  @override
   Future<WorkspaceList> workspaceList() async {
     return WorkspaceList.create()
       ..workspaces.add(
@@ -160,15 +215,7 @@ class _FakeAiService extends AiService {
 
   @override
   Future<SessionList> sessionList(String workspacePath) async {
-    return SessionList.create()
-      ..sessions.add(
-        SessionSummary.create()
-          ..id = 'ses_1'
-          ..title = 'Existing session'
-          ..status = 'idle'
-          ..model = 'fake/model'
-          ..mode = 'build',
-      );
+    return SessionList.create()..sessions.addAll(sessions);
   }
 
   @override
@@ -177,12 +224,15 @@ class _FakeAiService extends AiService {
     required String model,
     required String mode,
   }) async {
-    return SessionSummary.create()
-      ..id = 'ses_new'
+    final session = SessionSummary.create()
+      ..id = 'ses_${sessions.length + 1}'
+      ..workspaceId = Int64(2)
       ..title = 'New session'
       ..status = 'idle'
       ..model = model
       ..mode = mode;
+    sessions.add(session);
+    return session;
   }
 
   @override
@@ -246,7 +296,9 @@ void main() {
 
     expect(find.text('AI Work'), findsOneWidget);
     expect(find.text('Existing session'), findsOneWidget);
-    expect(find.text(t.aiSelectSession), findsOneWidget);
+    expect(find.text(t.aiNewTaskTitle), findsOneWidget);
+    expect(find.text(t.aiGlobal), findsWidgets);
+    expect(find.text('workspace'), findsOneWidget);
 
     await tester.tap(find.text('Existing session'));
     await tester.pumpAndSettle();
@@ -254,7 +306,94 @@ void main() {
     expect(find.byType(AiChatView), findsOneWidget);
     expect(find.text('Existing session'), findsNWidgets(2));
     expect(find.text(t.aiModeBuild), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('sidebar collapse hides the session list and can reopen', (
+    tester,
+  ) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(home: AiWorkPage(showNavigation: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(t.aiNewTask), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.text(t.aiNewTask), findsNothing);
+    expect(find.byIcon(Icons.menu_open), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.menu_open));
+    await tester.pumpAndSettle();
+    expect(find.text(t.aiNewTask), findsOneWidget);
+  });
+
+  testWidgets('new task template creates a session and sends it', (
+    tester,
+  ) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(home: AiWorkPage(showNavigation: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(t.aiTemplateAnalyze));
+    await tester.pumpAndSettle();
+    expect(find.text(t.aiInjectedTree), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '分析这个项目');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(fake.sessions, hasLength(2));
+    expect(find.byType(AiChatView), findsOneWidget);
+    expect(fake.prompts, isNotEmpty);
+    expect(fake.prompts.last, contains('分析这个项目'));
+  });
+
+  testWidgets('session inspector shows files and tools', (tester) async {
+    final fake = _FakeAiService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(
+          home: AiChatPage(
+            sessionId: 'ses_1',
+            workspace: '/tmp/workspace',
+            title: 'Inspector',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.pushEvent(
+      AiLocalEvent.create()
+        ..eventType = 'tool_call'
+        ..sessionId = 'ses_1'
+        ..payloadJson = '{"ToolCall":{"call":{"toolCallId":"t1","title":"edit","kind":"edit","status":"completed","rawOutput":"done","content":[{"type":"diff","path":"/tmp/a.txt","oldText":"a","newText":"b"}]}}}',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.vertical_split_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text(t.aiInspector), findsOneWidget);
+    expect(find.text(t.aiOverview), findsOneWidget);
+
+    await tester.tap(find.text(t.aiFilesTab));
+    await tester.pumpAndSettle();
+    expect(find.text('/tmp/a.txt'), findsOneWidget);
+
+    await tester.tap(find.text(t.aiToolsTab));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('edit'), findsWidgets);
   });
 
   testWidgets('chat sends a prompt and renders the reply', (tester) async {
@@ -317,6 +456,40 @@ void main() {
 
     expect(find.text('old question'), findsOneWidget);
     expect(find.text('old answer'), findsOneWidget);
+  });
+
+  testWidgets('replayed user messages keep separate bubbles', (tester) async {
+    final fake = _FakeAiService();
+    fake
+      ..pushEvent(
+        AiLocalEvent.create()
+          ..eventType = 'user_message_chunk'
+          ..sessionId = 'ses_1'
+          ..payloadJson = '{"UserMessageChunk":{"message_id":"m1","text":"first question"}}',
+      )
+      ..pushEvent(
+        AiLocalEvent.create()
+          ..eventType = 'user_message_chunk'
+          ..sessionId = 'ses_1'
+          ..payloadJson = '{"UserMessageChunk":{"message_id":"m2","text":"second question"}}',
+      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [aiServiceProvider.overrideWithValue(fake)],
+        child: const MaterialApp(
+          home: AiChatPage(
+            sessionId: 'ses_1',
+            workspace: '/tmp/workspace',
+            title: 'History',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('first question'), findsOneWidget);
+    expect(find.text('second question'), findsOneWidget);
+    expect(find.text('first questionsecond question'), findsNothing);
   });
 
   testWidgets('saves the conversation as a skill', (tester) async {

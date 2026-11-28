@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_file_browser.dart';
+import 'package:buzzing/page/ai/ai_session_inspector.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/service/ai_error.dart';
@@ -26,12 +27,20 @@ class AiChatView extends ConsumerStatefulWidget {
     this.showBack = false,
     this.onSessionChanged,
     this.onSessionOpened,
+    this.onExpandSidebar,
+    this.onInspectorOpened,
+    this.initialPrompt = '',
+    this.initialAttachments = const [],
   });
 
   final String sessionId;
   final String workspace;
   final String title;
   final bool showBack;
+  final VoidCallback? onExpandSidebar;
+  final VoidCallback? onInspectorOpened;
+  final String initialPrompt;
+  final List<AttachmentRef> initialAttachments;
 
   /// Called when the session list needs a refresh (title/status changed).
   final VoidCallback? onSessionChanged;
@@ -45,14 +54,6 @@ class AiChatView extends ConsumerStatefulWidget {
 
 enum _MessageKind { user, assistant, tool, plan }
 
-class _ToolDiff {
-  _ToolDiff(this.path, this.oldText, this.newText);
-
-  final String path;
-  final String oldText;
-  final String newText;
-}
-
 class _ChatMessage {
   _ChatMessage(
     this.text, {
@@ -65,7 +66,7 @@ class _ChatMessage {
   final String text;
   final _MessageKind kind;
   final String detail;
-  final List<_ToolDiff> diffs;
+  final List<AiToolDiff> diffs;
   final String output;
 
   bool get user => kind == _MessageKind.user;
@@ -78,7 +79,13 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _messages = <_ChatMessage>[];
+  final _toolEntries = <AiToolActivity>[];
   bool _busy = false;
+  bool _inspectorOpen = false;
+  bool _initialSent = false;
+  String? _lastError;
+  String? _lastUserMessageId;
+  String? _lastAgentMessageId;
   StreamSubscription<AiLocalEvent>? _events;
   int? _streamingIndex;
   String _streamingText = '';
@@ -105,7 +112,14 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     }
     _streamingIndex = null;
     _streamingText = '';
-    _loadConfig();
+    _loadConfig().then((_) {
+      if (!mounted || _initialSent || widget.initialPrompt.isEmpty) return;
+      _initialSent = true;
+      _sendText(
+        widget.initialPrompt,
+        attachments: List<AttachmentRef>.from(widget.initialAttachments),
+      );
+    });
   }
 
   Future<void> _loadConfig() async {
@@ -172,11 +186,17 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       return;
     }
     if (event.eventType == 'user_message_chunk') {
-      final text = _payloadChunkText(event.payloadJson, 'UserMessageChunk');
+      // The optimistic user bubble already exists while a prompt is running.
+      if (_busy) return;
+      final chunk = _payloadChunk(event.payloadJson, 'UserMessageChunk');
+      final text = chunk.text;
       if (text == null || text.isEmpty) return;
+      final sameMessage =
+          chunk.messageId != null && chunk.messageId == _lastUserMessageId;
+      _lastUserMessageId = chunk.messageId;
       setState(() {
         final last = _messages.isEmpty ? null : _messages.last;
-        if (last != null && last.kind == _MessageKind.user && !_busy) {
+        if (sameMessage && last != null && last.kind == _MessageKind.user) {
           _messages[_messages.length - 1] = _ChatMessage(
             last.text + text,
             kind: _MessageKind.user,
@@ -188,8 +208,14 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       return;
     }
     if (event.eventType == 'agent_message_chunk') {
-      final text = _payloadText(event.payloadJson);
+      final chunk = _payloadChunk(event.payloadJson, 'AgentMessageChunk');
+      final text = chunk.text;
       if (text == null || text.isEmpty) return;
+      if (chunk.messageId != null && chunk.messageId != _lastAgentMessageId) {
+        _streamingIndex = null;
+        _streamingText = '';
+        _lastAgentMessageId = chunk.messageId;
+      }
       _streamingText += text;
       if (_streamingIndex == null) {
         setState(() {
@@ -211,8 +237,8 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
         event.eventType == 'tool_call_update') {
       final tool = _payloadTool(event.payloadJson);
       if (tool != null) {
-        setState(
-          () => _messages.add(
+        setState(() {
+          _messages.add(
             _ChatMessage(
               tool.title,
               kind: _MessageKind.tool,
@@ -220,8 +246,16 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
               diffs: tool.diffs,
               output: tool.output,
             ),
-          ),
-        );
+          );
+          _toolEntries.add(
+            AiToolActivity(
+              title: tool.title,
+              status: tool.status,
+              output: tool.output,
+              diffs: tool.diffs,
+            ),
+          );
+        });
         _scrollToBottom();
       }
     } else if (event.eventType == 'plan') {
@@ -256,7 +290,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       final title = tool is Map
           ? (tool['title'] ?? t.aiPermission)
           : t.aiPermission;
-      final diffs = tool is Map ? _diffsFromTool(tool) : const <_ToolDiff>[];
+      final diffs = tool is Map ? _diffsFromTool(tool) : const <AiToolDiff>[];
       _permissionOpen = true;
       await showDialog<void>(
         context: context,
@@ -300,18 +334,21 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     }
   }
 
-  String? _payloadText(String payload) =>
-      _payloadChunkText(payload, 'AgentMessageChunk');
-
-  String? _payloadChunkText(String payload, String key) {
+  ({String? text, String? messageId}) _payloadChunk(
+    String payload,
+    String key,
+  ) {
     try {
       final decoded = jsonDecode(payload);
-      if (decoded is! Map) return null;
+      if (decoded is! Map) return (text: null, messageId: null);
       final chunk = decoded[key];
-      if (chunk is Map) return chunk['text'] as String?;
-      return null;
+      if (chunk is! Map) return (text: null, messageId: null);
+      return (
+        text: chunk['text'] as String?,
+        messageId: chunk['message_id'] as String?,
+      );
     } catch (_) {
-      return null;
+      return (text: null, messageId: null);
     }
   }
 
@@ -347,14 +384,14 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     } catch (_) {}
   }
 
-  List<_ToolDiff> _diffsFromTool(Map tool) {
-    final diffs = <_ToolDiff>[];
+  List<AiToolDiff> _diffsFromTool(Map tool) {
+    final diffs = <AiToolDiff>[];
     final content = tool['content'];
     if (content is List) {
       for (final item in content) {
         if (item is Map && item['type'] == 'diff') {
           diffs.add(
-            _ToolDiff(
+            AiToolDiff(
               item['path']?.toString() ?? '',
               item['oldText']?.toString() ?? '',
               item['newText']?.toString() ?? '',
@@ -366,7 +403,13 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     return diffs;
   }
 
-  ({String title, String detail, List<_ToolDiff> diffs, String output})?
+  ({
+    String title,
+    String status,
+    String detail,
+    List<AiToolDiff> diffs,
+    String output,
+  })?
   _payloadTool(String payload) {
     try {
       final decoded = jsonDecode(payload);
@@ -377,7 +420,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       final title = call['title'] ?? call['kind'] ?? call['id'] ?? t.aiTool;
       final status = call['status'] ?? '';
       final detail = const JsonEncoder.withIndent('  ').convert(call);
-      final diffs = <_ToolDiff>[];
+      final diffs = <AiToolDiff>[];
       final output = StringBuffer();
       final rawOutput = call['rawOutput'];
       if (rawOutput is String && rawOutput.isNotEmpty) {
@@ -390,7 +433,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
         for (final item in content) {
           if (item is Map && item['type'] == 'diff') {
             diffs.add(
-              _ToolDiff(
+              AiToolDiff(
                 item['path']?.toString() ?? '',
                 item['oldText']?.toString() ?? '',
                 item['newText']?.toString() ?? '',
@@ -408,6 +451,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       }
       return (
         title: '$title · $status',
+        status: status,
         detail: detail,
         diffs: diffs,
         output: output.toString().trim(),
@@ -443,6 +487,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       _streamingText = '';
       _lastUserText = text;
       _usage = null;
+      _lastAgentMessageId = null;
     });
     _scrollToBottom();
     try {
@@ -472,15 +517,17 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
         _streamingIndex = null;
         _streamingText = '';
         _usage = result.hasUsage() ? result.usage : null;
+        _lastError = null;
       });
       widget.onSessionChanged?.call();
     } catch (e) {
       if (!mounted) return;
-      setState(
-        () => _messages.add(
+      setState(() {
+        _lastError = e.toString();
+        _messages.add(
           _ChatMessage(aiErrorMessage(e), kind: _MessageKind.assistant),
-        ),
-      );
+        );
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
       _scrollToBottom();
@@ -651,7 +698,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
     }
   }
 
-  Future<void> _confirmRevert(_ToolDiff diff) async {
+  Future<void> _confirmRevert(AiToolDiff diff) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -795,43 +842,76 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         _header(context),
         Expanded(
-          child: SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
-                      child: _messages.isEmpty
-                          ? _emptyChat(context)
-                          : ListView.builder(
-                              controller: _scroll,
-                              padding: const EdgeInsets.fromLTRB(
-                                20,
-                                16,
-                                20,
-                                12,
-                              ),
-                              itemCount: _messages.length,
-                              itemBuilder: (context, index) =>
-                                  _messageItem(context, _messages[index]),
-                            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final chat = SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 900),
+                          child: _messages.isEmpty
+                              ? _emptyChat(context)
+                              : ListView.builder(
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    16,
+                                    20,
+                                    12,
+                                  ),
+                                  itemCount: _messages.length,
+                                  itemBuilder: (context, index) =>
+                                      _messageItem(context, _messages[index]),
+                                ),
+                        ),
+                      ),
+                    ),
+                    if (_busy || _usage != null || _contextSize > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _statusLine(context),
+                      ),
+                    _composer(context),
+                  ],
+                ),
+              );
+              final showInspector =
+                  _inspectorOpen && constraints.maxWidth >= 700;
+              if (!showInspector) return chat;
+              return Row(
+                children: [
+                  Expanded(child: chat),
+                  VerticalDivider(width: 1, color: cs.outlineVariant),
+                  SizedBox(
+                    width: 320,
+                    child: AiSessionInspector(
+                      sessionId: widget.sessionId,
+                      workspace: widget.workspace,
+                      title: widget.title,
+                      model: _model,
+                      mode: _mode,
+                      status: _busy
+                          ? 'running'
+                          : (_lastError == null ? 'idle' : 'error'),
+                      tools: _toolEntries,
+                      usage: _usage,
+                      contextUsed: _contextUsed,
+                      contextSize: _contextSize,
+                      onClose: () => setState(() => _inspectorOpen = false),
+                      onRevert: _confirmRevert,
                     ),
                   ),
-                ),
-                if (_busy || _usage != null || _contextSize > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: _statusLine(context),
-                  ),
-                _composer(context),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -850,6 +930,12 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
       ),
       child: Row(
         children: [
+          if (widget.onExpandSidebar != null)
+            IconButton(
+              tooltip: t.aiExpandSidebar,
+              icon: const Icon(Icons.menu_open),
+              onPressed: widget.onExpandSidebar,
+            ),
           if (widget.showBack)
             IconButton(
               icon: const Icon(Icons.arrow_back),
@@ -877,6 +963,12 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: t.aiInspector,
+            isSelected: _inspectorOpen,
+            onPressed: () => setState(() => _inspectorOpen = !_inspectorOpen),
+            icon: const Icon(Icons.vertical_split_outlined),
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
@@ -1345,7 +1437,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
 class _DiffView extends StatelessWidget {
   const _DiffView({required this.diff, this.onRevert});
 
-  final _ToolDiff diff;
+  final AiToolDiff diff;
   final VoidCallback? onRevert;
 
   @override

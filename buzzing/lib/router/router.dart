@@ -1,4 +1,5 @@
 import 'package:buzzing/page/calendar/calendar_view.dart';
+import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_page.dart';
 import 'package:buzzing/page/ai/ai_work_page.dart';
 import 'package:buzzing/page/ai/ai_settings_page.dart';
@@ -199,6 +200,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             sessionId: extra['sessionId'] as String? ?? '',
             workspace: extra['workspace'] as String? ?? '',
             title: extra['title'] as String? ?? '',
+            initialPrompt: extra['prompt'] as String? ?? '',
+            initialAttachments:
+                (extra['attachments'] as List?)?.cast<AttachmentRef>() ??
+                const [],
           ),
         );
       },

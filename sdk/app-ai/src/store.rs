@@ -4,7 +4,7 @@ use base_db::prelude::*;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const DB_NAME: &str = "ai.db";
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkspaceRow {
@@ -13,6 +13,9 @@ pub struct WorkspaceRow {
     pub name: String,
     pub git_root: Option<String>,
     pub last_opened_at: i64,
+    pub pinned: bool,
+    pub hidden: bool,
+    pub kind: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,14 +48,42 @@ impl AiStore {
         let conn = DbConn::open(&dir, DB_NAME, None)
             .map_err(|e| AiError::Storage(format!("open {DB_NAME}: {e}")))?;
         migrate(&conn)?;
-        Ok(Self {
+        let store = Self {
             conn: DbConn::new(conn),
-        })
+        };
+        store.ensure_global_workspace(&paths.work_dir)?;
+        Ok(store)
     }
 
     pub fn schema_version(&self) -> AiResult<i64> {
         let conn = self.conn.inner().map_err(storage)?;
         user_version(&conn).map_err(storage)
+    }
+
+    pub fn ensure_global_workspace(&self, path: &std::path::Path) -> AiResult<i64> {
+        std::fs::create_dir_all(path)
+            .map_err(|e| AiError::Storage(format!("create {}: {e}", path.display())))?;
+        let path = path
+            .canonicalize()
+            .map_err(|e| AiError::Storage(format!("canonicalize {}: {e}", path.display())))?;
+        let path = path.to_string_lossy().to_string();
+        let now = now_ms();
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "INSERT INTO ai_workspace(path, name, git_root, last_opened_at, created_at, kind)
+             VALUES (?1, 'Global', NULL, ?2, ?2, 'global')
+             ON CONFLICT(path) DO UPDATE SET
+               hidden = 0,
+               kind = 'global'",
+            params![path, now],
+        )
+        .map_err(storage)?;
+        conn.query_row(
+            "SELECT id FROM ai_workspace WHERE path = ?1",
+            params![path],
+            |row| row.get(0),
+        )
+        .map_err(storage)
     }
 
     pub fn upsert_workspace(
@@ -64,8 +95,8 @@ impl AiStore {
         let now = now_ms();
         let conn = self.conn.inner().map_err(storage)?;
         conn.execute(
-            "INSERT INTO ai_workspace(path, name, git_root, last_opened_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?4)
+            "INSERT INTO ai_workspace(path, name, git_root, last_opened_at, created_at, kind)
+             VALUES (?1, ?2, ?3, ?4, ?4, 'project')
              ON CONFLICT(path) DO UPDATE SET
                name = excluded.name,
                git_root = excluded.git_root,
@@ -81,14 +112,39 @@ impl AiStore {
         .map_err(storage)
     }
 
-    pub fn list_workspaces(&self) -> AiResult<Vec<WorkspaceRow>> {
+    pub fn touch_workspace(&self, path: &str) -> AiResult<()> {
         let conn = self.conn.inner().map_err(storage)?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT id, path, name, git_root, last_opened_at
-                 FROM ai_workspace ORDER BY last_opened_at DESC",
-            )
-            .map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_workspace SET last_opened_at = ?2, hidden = 0 WHERE path = ?1",
+            params![path, now_ms()],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn list_workspaces(&self) -> AiResult<Vec<WorkspaceRow>> {
+        self.query_workspaces(
+            "SELECT id, path, name, git_root, last_opened_at, pinned, hidden, kind
+             FROM ai_workspace
+             WHERE hidden = 0 AND kind = 'project'
+             ORDER BY pinned DESC, last_opened_at DESC",
+        )
+    }
+
+    /// Includes the global workspace and orders it first, then pinned groups.
+    pub fn list_group_workspaces(&self) -> AiResult<Vec<WorkspaceRow>> {
+        self.query_workspaces(
+            "SELECT id, path, name, git_root, last_opened_at, pinned, hidden, kind
+             FROM ai_workspace
+             WHERE hidden = 0
+             ORDER BY CASE WHEN kind = 'global' THEN 0 ELSE 1 END,
+                      pinned DESC, last_opened_at DESC",
+        )
+    }
+
+    fn query_workspaces(&self, sql: &str) -> AiResult<Vec<WorkspaceRow>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let mut stmt = conn.prepare(sql).map_err(storage)?;
         let rows = stmt
             .query_map([], |row| {
                 Ok(WorkspaceRow {
@@ -97,12 +153,124 @@ impl AiStore {
                     name: row.get(2)?,
                     git_root: row.get(3)?,
                     last_opened_at: row.get(4)?,
+                    pinned: row.get::<_, i64>(5)? != 0,
+                    hidden: row.get::<_, i64>(6)? != 0,
+                    kind: row.get(7)?,
                 })
             })
             .map_err(storage)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(storage)?;
         Ok(rows)
+    }
+
+    pub fn get_workspace(&self, path: &str) -> AiResult<Option<WorkspaceRow>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, path, name, git_root, last_opened_at, pinned, hidden, kind
+                 FROM ai_workspace WHERE path = ?1",
+            )
+            .map_err(storage)?;
+        let mut rows = stmt.query(params![path]).map_err(storage)?;
+        match rows.next().map_err(storage)? {
+            Some(row) => Ok(Some(WorkspaceRow {
+                id: row.get(0).map_err(storage)?,
+                path: row.get(1).map_err(storage)?,
+                name: row.get(2).map_err(storage)?,
+                git_root: row.get(3).map_err(storage)?,
+                last_opened_at: row.get(4).map_err(storage)?,
+                pinned: row.get::<_, i64>(5).map_err(storage)? != 0,
+                hidden: row.get::<_, i64>(6).map_err(storage)? != 0,
+                kind: row.get(7).map_err(storage)?,
+            })),
+            None => Ok(None),
+        }
+    }
+
+    pub fn global_workspace(&self) -> AiResult<Option<WorkspaceRow>> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, path, name, git_root, last_opened_at, pinned, hidden, kind
+                 FROM ai_workspace WHERE kind = 'global' LIMIT 1",
+            )
+            .map_err(storage)?;
+        let mut rows = stmt.query([]).map_err(storage)?;
+        match rows.next().map_err(storage)? {
+            Some(row) => Ok(Some(WorkspaceRow {
+                id: row.get(0).map_err(storage)?,
+                path: row.get(1).map_err(storage)?,
+                name: row.get(2).map_err(storage)?,
+                git_root: row.get(3).map_err(storage)?,
+                last_opened_at: row.get(4).map_err(storage)?,
+                pinned: row.get::<_, i64>(5).map_err(storage)? != 0,
+                hidden: row.get::<_, i64>(6).map_err(storage)? != 0,
+                kind: row.get(7).map_err(storage)?,
+            })),
+            None => Ok(None),
+        }
+    }
+
+    pub fn set_workspace_pinned(&self, path: &str, pinned: bool) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_workspace SET pinned = ?2 WHERE path = ?1 AND kind != 'global'",
+            params![path, pinned as i64],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn rename_workspace(&self, path: &str, name: &str) -> AiResult<()> {
+        let conn = self.conn.inner().map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_workspace SET name = ?2 WHERE path = ?1 AND kind != 'global'",
+            params![path, name],
+        )
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    /// Hide a project group and move its sessions into the global group.
+    pub fn remove_workspace_to_global(&self, path: &str) -> AiResult<bool> {
+        let conn = self.conn.inner().map_err(storage)?;
+        let Some(global_id) = conn
+            .query_row(
+                "SELECT id FROM ai_workspace WHERE kind = 'global' LIMIT 1",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .ok()
+        else {
+            return Err(AiError::Storage("global workspace missing".into()));
+        };
+        let Some(workspace_id) = conn
+            .query_row(
+                "SELECT id FROM ai_workspace WHERE path = ?1 AND kind = 'project'",
+                params![path],
+                |row| row.get::<_, i64>(0),
+            )
+            .ok()
+        else {
+            return Ok(false);
+        };
+        if workspace_id == global_id {
+            return Ok(false);
+        }
+        let now = now_ms();
+        conn.execute(
+            "UPDATE ai_session_index SET workspace_id = ?1, updated_at = ?2
+             WHERE workspace_id = ?3",
+            params![global_id, now, workspace_id],
+        )
+        .map_err(storage)?;
+        conn.execute(
+            "UPDATE ai_workspace SET hidden = 1, pinned = 0 WHERE id = ?1",
+            params![workspace_id],
+        )
+        .map_err(storage)?;
+        Ok(true)
     }
 
     pub fn workspace_id_for_path(&self, path: &str) -> AiResult<Option<i64>> {
@@ -336,7 +504,10 @@ fn migrate(conn: &Connection) -> AiResult<()> {
           name TEXT NOT NULL,
           git_root TEXT,
           last_opened_at INTEGER NOT NULL,
-          created_at INTEGER NOT NULL
+          created_at INTEGER NOT NULL,
+          pinned INTEGER NOT NULL DEFAULT 0,
+          hidden INTEGER NOT NULL DEFAULT 0,
+          kind TEXT NOT NULL DEFAULT 'project'
         );
 
         CREATE TABLE IF NOT EXISTS ai_session_index (
@@ -406,6 +577,16 @@ fn migrate(conn: &Connection) -> AiResult<()> {
         "#,
     )
     .map_err(storage)?;
+    if version == 1 {
+        // v1 -> v2: workspace grouping fields.
+        for column in [
+            "ALTER TABLE ai_workspace ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE ai_workspace ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE ai_workspace ADD COLUMN kind TEXT NOT NULL DEFAULT 'project'",
+        ] {
+            let _ = conn.execute(column, []);
+        }
+    }
     conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))
         .map_err(storage)?;
     Ok(())
@@ -429,6 +610,50 @@ fn storage(err: impl std::fmt::Display) -> AiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn groups_global_and_removal() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = RuntimePaths::new(temp.path().join("ai-home")).unwrap();
+        let store = AiStore::open(&paths).unwrap();
+        let global = store.global_workspace().unwrap().unwrap();
+        assert_eq!(global.kind, "global");
+        assert_eq!(
+            global.path,
+            paths.work_dir.canonicalize().unwrap().to_string_lossy()
+        );
+        assert!(store.list_workspaces().unwrap().is_empty());
+        assert_eq!(store.list_group_workspaces().unwrap().len(), 1);
+
+        let ws = store
+            .upsert_workspace("/tmp/project-a", "project-a", None)
+            .unwrap();
+        store
+            .upsert_session_index("ses_a", ws, "session a", "idle", None, None)
+            .unwrap();
+        store.set_workspace_pinned("/tmp/project-a", true).unwrap();
+        store.rename_workspace("/tmp/project-a", "renamed").unwrap();
+        let groups = store.list_group_workspaces().unwrap();
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[1].name, "renamed");
+        assert!(groups[1].pinned);
+
+        assert!(store.remove_workspace_to_global("/tmp/project-a").unwrap());
+        assert!(
+            store
+                .get_workspace("/tmp/project-a")
+                .unwrap()
+                .unwrap()
+                .hidden
+        );
+        let groups = store.list_group_workspaces().unwrap();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].kind, "global");
+        assert_eq!(groups[0].id, global.id);
+        let sessions = store.list_session_index(global.id).unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].id, "ses_a");
+    }
 
     #[test]
     fn schema_and_roundtrip() {

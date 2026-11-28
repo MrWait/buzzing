@@ -177,6 +177,64 @@ pub fn grep(
     Ok((matches, truncated))
 }
 
+/// Small directory tree used as optional context for new-task templates.
+pub fn tree(
+    workspace: &Path,
+    max_depth: i32,
+    max_entries: i32,
+) -> AiResult<(Vec<pb::FsTreeEntry>, bool)> {
+    let workspace = std::fs::canonicalize(workspace)
+        .map_err(|e| AiError::WorkspaceInvalid(format!("{}: {e}", workspace.display())))?;
+    let max_depth = if max_depth <= 0 { 2 } else { max_depth.min(4) } as usize;
+    let max_entries = if max_entries <= 0 {
+        200
+    } else {
+        max_entries.min(1000)
+    } as usize;
+    let mut entries = Vec::new();
+    let mut truncated = false;
+    let mut stack = vec![(workspace.clone(), 1usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        let mut children: Vec<_> = match std::fs::read_dir(&dir) {
+            Ok(read) => read.flatten().collect(),
+            Err(_) => continue,
+        };
+        children.sort_by_key(|entry| entry.file_name());
+        for entry in children {
+            let file_type = match entry.file_type() {
+                Ok(value) => value,
+                Err(_) => continue,
+            };
+            if file_type.is_symlink() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if file_type.is_dir() && IGNORED_DIRS.contains(&name.as_str()) {
+                continue;
+            }
+            let relative = entry
+                .path()
+                .strip_prefix(&workspace)
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|_| name.clone());
+            entries.push(pb::FsTreeEntry {
+                path: relative,
+                is_dir: file_type.is_dir(),
+                depth: depth as i32,
+            });
+            if entries.len() >= max_entries {
+                truncated = true;
+                return Ok((entries, truncated));
+            }
+            if file_type.is_dir() && depth < max_depth {
+                stack.push((entry.path(), depth + 1));
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok((entries, truncated))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +257,28 @@ mod tests {
         let (entries, truncated) = search(&workspace, "rs", 1).unwrap();
         assert!(truncated);
         assert_eq!(entries.len(), 1);
+    }
+
+    #[test]
+    fn builds_bounded_tree() {
+        let temp = tempfile::tempdir().unwrap();
+        let workspace = temp.path().join("project");
+        std::fs::create_dir_all(workspace.join("src/deep")).unwrap();
+        std::fs::create_dir_all(workspace.join("node_modules/pkg")).unwrap();
+        std::fs::write(workspace.join("README.md"), "hi").unwrap();
+        std::fs::write(workspace.join("src/main.rs"), "fn main() {}").unwrap();
+        std::fs::write(workspace.join("src/deep/x.rs"), "").unwrap();
+
+        let (entries, truncated) = tree(&workspace, 2, 100).unwrap();
+        assert!(!truncated);
+        assert!(entries.iter().any(|e| e.path == "README.md"));
+        assert!(entries.iter().any(|e| e.path == "src/main.rs"));
+        assert!(!entries.iter().any(|e| e.path.starts_with("node_modules")));
+        assert!(!entries.iter().any(|e| e.path == "src/deep/x.rs"));
+
+        let (entries, truncated) = tree(&workspace, 2, 2).unwrap();
+        assert!(truncated);
+        assert_eq!(entries.len(), 2);
     }
 
     #[test]

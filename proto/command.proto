@@ -255,6 +255,11 @@ enum Command {
     AI_LOCAL_WORKSPACE_OPEN      = 2150;
     AI_LOCAL_WORKSPACE_LIST      = 2151;
     AI_LOCAL_WORKSPACE_RECENT    = 2152;
+    AI_LOCAL_WORKSPACE_GROUPS    = 2153;
+    AI_LOCAL_WORKSPACE_PIN       = 2154;
+    AI_LOCAL_WORKSPACE_RENAME    = 2155;
+    AI_LOCAL_WORKSPACE_REMOVE    = 2156;
+    AI_LOCAL_WORKSPACE_REVEAL    = 2157;
     AI_LOCAL_MODEL_LIST          = 2160;
     AI_LOCAL_PROVIDER_TEST       = 2161;
     AI_LOCAL_PROVIDER_LIST       = 2162;
@@ -272,6 +277,7 @@ enum Command {
     AI_LOCAL_FS_LIST             = 2193;
     AI_LOCAL_FS_SEARCH           = 2194;
     AI_LOCAL_FS_GREP             = 2195;
+    AI_LOCAL_FS_TREE             = 2196;
     // Push-only: SDK -> Flutter AI event (AiLocalEvent). Never invoked by client.
     AI_LOCAL_EVENT               = 2199;
 }

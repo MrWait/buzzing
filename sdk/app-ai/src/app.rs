@@ -282,7 +282,16 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             let req = pb::SessionCreateRequest::decode(payload.as_slice())?;
             let mut guard = app.ensure_state().await.map_err(err)?;
             let state = guard.as_mut().ok_or_else(|| anyhow!("runtime not ready"))?;
-            let workspace = PathBuf::from(&req.workspace_path);
+            let workspace = if req.workspace_path.is_empty() {
+                state
+                    .store
+                    .global_workspace()
+                    .map_err(err)?
+                    .map(|w| PathBuf::from(w.path))
+                    .ok_or_else(|| anyhow!("global workspace missing"))?
+            } else {
+                PathBuf::from(&req.workspace_path)
+            };
             let summary = state
                 .sessions
                 .create(
@@ -512,19 +521,28 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             let guard = app.ensure_state().await.map_err(err)?;
             let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
             let path = PathBuf::from(&req.path);
-            let workspace = state
+            if state.store.get_workspace(&req.path).map_err(err)?.is_some() {
+                state.store.touch_workspace(&req.path).map_err(err)?;
+            } else {
+                state
+                    .store
+                    .upsert_workspace(
+                        &req.path,
+                        &if req.name.is_empty() {
+                            path.to_string_lossy().to_string()
+                        } else {
+                            req.name
+                        },
+                        None,
+                    )
+                    .map_err(err)?;
+            }
+            let row = state
                 .store
-                .upsert_workspace(
-                    &req.path,
-                    &if req.name.is_empty() {
-                        path.to_string_lossy().to_string()
-                    } else {
-                        req.name
-                    },
-                    None,
-                )
-                .map_err(err)?;
-            Ok(workspace.to_le_bytes().to_vec())
+                .get_workspace(&req.path)
+                .map_err(err)?
+                .ok_or_else(|| anyhow!("workspace missing after open"))?;
+            Ok(workspace_to_proto(&row).encode_to_vec())
         }
         pb::AiLocalCmd::AiLocalWorkspaceList => {
             let guard = app.ensure_state().await.map_err(err)?;
@@ -533,11 +551,7 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             Ok(pb::WorkspaceList {
                 workspaces: workspaces
                     .into_iter()
-                    .map(|w| pb::Workspace {
-                        path: w.path,
-                        name: w.name,
-                        last_opened_at: w.last_opened_at,
-                    })
+                    .map(|w| workspace_to_proto(&w))
                     .collect(),
             }
             .encode_to_vec())
@@ -881,6 +895,92 @@ async fn dispatch(app: &AppAi, cmd: pb::AiLocalCmd, payload: Vec<u8>) -> Result<
             .map_err(err)?;
             Ok(pb::FsGrepResult { matches, truncated }.encode_to_vec())
         }
+        pb::AiLocalCmd::AiLocalFsTree => {
+            let req = pb::FsTreeRequest::decode(payload.as_slice())?;
+            let (entries, truncated) = crate::fs::tree(
+                std::path::Path::new(&req.workspace_path),
+                req.max_depth,
+                req.max_entries,
+            )
+            .map_err(err)?;
+            Ok(pb::FsTreeResult { entries, truncated }.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceGroups => {
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let workspaces = state.store.list_group_workspaces().map_err(err)?;
+            let mut groups = Vec::new();
+            for workspace in workspaces {
+                let sessions = state.store.list_session_index(workspace.id).map_err(err)?;
+                groups.push(pb::WorkspaceGroup {
+                    workspace: Some(workspace_to_proto(&workspace)),
+                    sessions: sessions
+                        .iter()
+                        .map(|row| summary_to_proto(&SessionSummary::from(row.clone())))
+                        .collect(),
+                });
+            }
+            Ok(pb::WorkspaceGroupList { groups }.encode_to_vec())
+        }
+        pb::AiLocalCmd::AiLocalWorkspacePin => {
+            let req = pb::WorkspacePinRequest::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .store
+                .set_workspace_pinned(&req.path, req.pinned)
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceRename => {
+            let req = pb::WorkspaceRenameRequest::decode(payload.as_slice())?;
+            let name = req.name.trim();
+            if name.is_empty() {
+                return Err(anyhow!("workspace name is required"));
+            }
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state.store.rename_workspace(&req.path, name).map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceRemove => {
+            let req = pb::WorkspaceRef::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            state
+                .store
+                .remove_workspace_to_global(&req.path)
+                .map_err(err)?;
+            Ok(Vec::new())
+        }
+        pb::AiLocalCmd::AiLocalWorkspaceReveal => {
+            let req = pb::WorkspaceRef::decode(payload.as_slice())?;
+            let guard = app.ensure_state().await.map_err(err)?;
+            let state = guard.as_ref().ok_or_else(|| anyhow!("runtime not ready"))?;
+            let workspace = state
+                .store
+                .get_workspace(&req.path)
+                .map_err(err)?
+                .ok_or_else(|| anyhow!("workspace not found"))?;
+            if workspace.hidden || workspace.kind == "global" {
+                return Err(anyhow!("workspace cannot be revealed"));
+            }
+            let mut command = if cfg!(target_os = "macos") {
+                let mut c = std::process::Command::new("open");
+                c.arg(&workspace.path);
+                c
+            } else if cfg!(target_os = "windows") {
+                let mut c = std::process::Command::new("explorer");
+                c.arg(&workspace.path);
+                c
+            } else {
+                let mut c = std::process::Command::new("xdg-open");
+                c.arg(&workspace.path);
+                c
+            };
+            command.spawn().map_err(|e| anyhow!("open folder: {e}"))?;
+            Ok(Vec::new())
+        }
         pb::AiLocalCmd::AiLocalSkillList => {
             let req = pb::SkillListRequest::decode(payload.as_slice())?;
             let root = skill_root(app, &req.workspace_path, &req.scope)?;
@@ -950,6 +1050,12 @@ const AI_COMMANDS: &[Command] = &[
     Command::AiLocalFsList,
     Command::AiLocalFsSearch,
     Command::AiLocalFsGrep,
+    Command::AiLocalFsTree,
+    Command::AiLocalWorkspaceGroups,
+    Command::AiLocalWorkspacePin,
+    Command::AiLocalWorkspaceRename,
+    Command::AiLocalWorkspaceRemove,
+    Command::AiLocalWorkspaceReveal,
 ];
 
 fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
@@ -992,6 +1098,12 @@ fn local_cmd(command: Command) -> Option<pb::AiLocalCmd> {
         Command::AiLocalFsList => pb::AiLocalCmd::AiLocalFsList,
         Command::AiLocalFsSearch => pb::AiLocalCmd::AiLocalFsSearch,
         Command::AiLocalFsGrep => pb::AiLocalCmd::AiLocalFsGrep,
+        Command::AiLocalFsTree => pb::AiLocalCmd::AiLocalFsTree,
+        Command::AiLocalWorkspaceGroups => pb::AiLocalCmd::AiLocalWorkspaceGroups,
+        Command::AiLocalWorkspacePin => pb::AiLocalCmd::AiLocalWorkspacePin,
+        Command::AiLocalWorkspaceRename => pb::AiLocalCmd::AiLocalWorkspaceRename,
+        Command::AiLocalWorkspaceRemove => pb::AiLocalCmd::AiLocalWorkspaceRemove,
+        Command::AiLocalWorkspaceReveal => pb::AiLocalCmd::AiLocalWorkspaceReveal,
         _ => return None,
     })
 }
@@ -1087,6 +1199,18 @@ fn load_permission_policy(store: &AiStore) -> std::result::Result<PermissionPoli
         ),
         read_env: get("permission.read_env", &defaults.read_env),
     })
+}
+
+fn workspace_to_proto(workspace: &crate::store::WorkspaceRow) -> pb::Workspace {
+    pb::Workspace {
+        id: workspace.id,
+        path: workspace.path.clone(),
+        name: workspace.name.clone(),
+        last_opened_at: workspace.last_opened_at,
+        pinned: workspace.pinned,
+        hidden: workspace.hidden,
+        kind: workspace.kind.clone(),
+    }
 }
 
 fn provider_to_proto(provider: &ProviderConfig, has_key: bool) -> pb::ProviderInfo {
@@ -1230,6 +1354,17 @@ mod tests {
             pb::AiLocalCmd::AiLocalFsList => Command::AiLocalFsList,
             pb::AiLocalCmd::AiLocalFsSearch => Command::AiLocalFsSearch,
             pb::AiLocalCmd::AiLocalFsGrep => Command::AiLocalFsGrep,
+            pb::AiLocalCmd::AiLocalFsTree => Command::AiLocalFsTree,
+            pb::AiLocalCmd::AiLocalWorkspaceOpen => Command::AiLocalWorkspaceOpen,
+            pb::AiLocalCmd::AiLocalWorkspaceGroups => Command::AiLocalWorkspaceGroups,
+            pb::AiLocalCmd::AiLocalWorkspacePin => Command::AiLocalWorkspacePin,
+            pb::AiLocalCmd::AiLocalWorkspaceRename => Command::AiLocalWorkspaceRename,
+            pb::AiLocalCmd::AiLocalWorkspaceRemove => Command::AiLocalWorkspaceRemove,
+            pb::AiLocalCmd::AiLocalWorkspaceGroups => Command::AiLocalWorkspaceGroups,
+            pb::AiLocalCmd::AiLocalWorkspacePin => Command::AiLocalWorkspacePin,
+            pb::AiLocalCmd::AiLocalWorkspaceRename => Command::AiLocalWorkspaceRename,
+            pb::AiLocalCmd::AiLocalWorkspaceRemove => Command::AiLocalWorkspaceRemove,
+            pb::AiLocalCmd::AiLocalWorkspaceReveal => Command::AiLocalWorkspaceReveal,
             pb::AiLocalCmd::AiLocalRuntimeStatus => Command::AiLocalRuntimeStatus,
             pb::AiLocalCmd::AiLocalProviderList => Command::AiLocalProviderList,
             pb::AiLocalCmd::AiLocalProviderSet => Command::AiLocalProviderSet,
@@ -1440,6 +1575,69 @@ mod tests {
         assert_eq!(result.matches.len(), 1);
         assert_eq!(result.matches[0].line, 2);
         assert!(result.matches[0].preview.contains("needle here"));
+    }
+
+    #[tokio::test]
+    async fn ffi_workspace_groups_and_fs_tree() {
+        let temp = tempfile::tempdir().unwrap();
+        let ai = AppAi::new();
+        ai.init(&init_req(temp.path())).unwrap();
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir_all(workspace.join("src")).unwrap();
+        std::fs::write(workspace.join("src/main.rs"), "fn main() {}").unwrap();
+        std::fs::write(workspace.join("README.md"), "hi").unwrap();
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalWorkspaceOpen,
+            pb::Workspace {
+                path: workspace.display().to_string(),
+                name: "demo".into(),
+                ..pb::Workspace::default()
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let opened = pb::Workspace::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(opened.kind, "project");
+
+        let response = call(&ai, pb::AiLocalCmd::AiLocalWorkspaceGroups, Vec::new()).await;
+        assert_eq!(response.code, 0);
+        let groups = pb::WorkspaceGroupList::decode(response.payload.as_slice()).unwrap();
+        assert_eq!(groups.groups.len(), 2);
+        assert_eq!(groups.groups[0].workspace.as_ref().unwrap().kind, "global");
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalWorkspacePin,
+            pb::WorkspacePinRequest {
+                path: workspace.display().to_string(),
+                pinned: true,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        assert_eq!(response.code, 0);
+        let response = call(&ai, pb::AiLocalCmd::AiLocalWorkspaceGroups, Vec::new()).await;
+        let groups = pb::WorkspaceGroupList::decode(response.payload.as_slice()).unwrap();
+        assert!(groups.groups[1].workspace.as_ref().unwrap().pinned);
+
+        let response = call(
+            &ai,
+            pb::AiLocalCmd::AiLocalFsTree,
+            pb::FsTreeRequest {
+                workspace_path: workspace.display().to_string(),
+                max_depth: 2,
+                max_entries: 100,
+            }
+            .encode_to_vec(),
+        )
+        .await;
+        let tree = pb::FsTreeResult::decode(response.payload.as_slice()).unwrap();
+        assert!(tree.entries.iter().any(|e| e.path == "README.md"));
+        assert!(tree.entries.iter().any(|e| e.path == "src/main.rs"));
+        assert!(!tree.truncated);
     }
 
     #[tokio::test]

@@ -1,8 +1,9 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_view.dart';
+import 'package:buzzing/page/ai/ai_new_task_view.dart';
 import 'package:buzzing/provider/ai_provider.dart';
 import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/routes/app_routes.dart';
@@ -16,12 +17,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Desktop AI workspace: session sidebar + chat pane. Narrow screens fall back
-/// to a session list that pushes the chat route.
+/// Desktop AI workspace: grouped session sidebar + chat pane.
 class AiWorkPage extends ConsumerStatefulWidget {
   const AiWorkPage({super.key, this.showNavigation = true});
 
-  /// Tests render the workspace without the shared NaviBar.
   final bool showNavigation;
 
   @override
@@ -31,12 +30,20 @@ class AiWorkPage extends ConsumerStatefulWidget {
 class _AiWorkPageState extends ConsumerState<AiWorkPage> {
   late final AiService _ai;
   final _search = TextEditingController();
-  String _workspace = '';
-  List<SessionSummary> _sessions = const [];
-  List<Workspace> _recent = const [];
+  Timer? _searchDebounce;
+
+  List<WorkspaceGroup> _groups = const [];
+  List<SessionSummary> _searchResults = const [];
   SessionSummary? _selected;
   RuntimeStatus? _status;
+  String _groupPath = '';
   String _model = 'opencode/deepseek-v4.1-flash-free';
+  String _query = '';
+  String? _pendingPrompt;
+  List<AttachmentRef> _pendingAttachments = const [];
+  final Set<String> _collapsed = {};
+  bool _sidebarHidden = false;
+  bool _searchOpen = false;
   bool _busy = false;
   String? _error;
 
@@ -44,27 +51,48 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
   void initState() {
     super.initState();
     _ai = ref.read(aiServiceProvider);
-    _workspace = Platform.environment['HOME'] ?? '';
     _refresh();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
 
-  List<SessionSummary> get _filtered {
-    final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty) return _sessions;
-    return _sessions
-        .where(
-          (s) =>
-              s.title.toLowerCase().contains(query) ||
-              s.id.toLowerCase().contains(query) ||
-              s.model.toLowerCase().contains(query),
-        )
-        .toList();
+  WorkspaceGroup? get _globalGroup {
+    for (final group in _groups) {
+      if (group.workspace.kind == 'global') return group;
+    }
+    return _groups.isEmpty ? null : _groups.first;
+  }
+
+  String get _globalPath => _globalGroup?.workspace.path ?? '';
+
+  WorkspaceGroup? _groupForPath(String path) {
+    for (final group in _groups) {
+      if (group.workspace.path == path) return group;
+    }
+    return null;
+  }
+
+  String _groupName(Workspace workspace) {
+    if (workspace.kind == 'global') return t.aiGlobal;
+    if (workspace.name.isEmpty || workspace.name == workspace.path) {
+      final parts = workspace.path.split(RegExp(r'[/\\]'));
+      return parts.isEmpty ? workspace.path : parts.last;
+    }
+    return workspace.name;
+  }
+
+  String _groupPathForSession(SessionSummary session) {
+    for (final group in _groups) {
+      if (group.workspace.id == session.workspaceId) {
+        return group.workspace.path;
+      }
+    }
+    return _globalPath;
   }
 
   Future<void> _refresh() async {
@@ -76,9 +104,9 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     try {
       final status = await _ai.runtimeStatus();
       final models = await _ai.modelList();
-      final recent = await _ai.workspaceList();
+      final groups = (await _ai.workspaceGroups()).groups;
       final modelIds = models.models.map((m) => m.id).toList();
-      final defaultModel = modelIds.isEmpty
+      final model = modelIds.isEmpty
           ? _model
           : modelIds.contains(_model)
           ? _model
@@ -86,116 +114,146 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
               (id) => id.contains('deepseek-v4.1-flash-free'),
               orElse: () => modelIds.first,
             );
-      if (_workspace.isNotEmpty) {
-        try {
-          await _ai.workspaceOpen(_workspace);
-        } catch (_) {}
+      var groupPath = _groupPath;
+      if (_groupForPathIn(groups, groupPath) == null) {
+        groupPath = _globalPathIn(groups);
       }
-      final sessions = _workspace.isEmpty
-          ? SessionList.create()
-          : await _ai.sessionList(_workspace);
-      final list = sessions.sessions;
       SessionSummary? selected;
       if (_selected != null) {
-        for (final session in list) {
-          if (session.id == _selected!.id) {
-            selected = session;
-            break;
+        for (final group in groups) {
+          for (final session in group.sessions) {
+            if (session.id == _selected!.id) {
+              selected = session;
+              groupPath = group.workspace.path;
+              break;
+            }
           }
+          if (selected != null) break;
         }
       }
       if (!mounted) return;
       setState(() {
         _status = status;
-        _recent = recent.workspaces.take(8).toList();
-        _model = defaultModel;
-        _sessions = list;
+        _groups = groups;
+        _model = model;
+        _groupPath = groupPath;
         _selected = selected;
       });
+      if (_query.isNotEmpty) {
+        await _runSearch(_query);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  WorkspaceGroup? _groupForPathIn(List<WorkspaceGroup> groups, String path) {
+    for (final group in groups) {
+      if (group.workspace.path == path) return group;
+    }
+    return null;
+  }
+
+  String _globalPathIn(List<WorkspaceGroup> groups) {
+    for (final group in groups) {
+      if (group.workspace.kind == 'global') return group.workspace.path;
+    }
+    return groups.isEmpty ? '' : groups.first.workspace.path;
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      _runSearch(value.trim());
+    });
+  }
+
+  Future<void> _runSearch(String query) async {
+    if (query.isEmpty) {
+      setState(() {
+        _query = '';
+        _searchResults = const [];
+      });
+      return;
+    }
+    setState(() => _query = query);
+    try {
+      final result = await _ai.search(query);
+      if (!mounted || _query != query) return;
+      setState(() => _searchResults = result.sessions);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  void _startNewTask() {
+    setState(() {
+      _selected = null;
+      _groupPath = _globalPath;
+      _pendingPrompt = null;
+      _pendingAttachments = const [];
+    });
   }
 
   Future<void> _selectWorkspace(String path) async {
     final next = path.trim();
     if (next.isEmpty) return;
     setState(() {
-      _workspace = next;
+      _groupPath = next;
       _selected = null;
-      _sessions = const [];
+      _pendingPrompt = null;
+      _pendingAttachments = const [];
     });
+    try {
+      final opened = await _ai.workspaceOpen(next);
+      if (mounted && opened.path.isNotEmpty) {
+        setState(() => _groupPath = opened.path);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = aiErrorMessage(e));
+      return;
+    }
     await _refresh();
   }
 
   Future<void> _chooseWorkspace() async {
     final path = await FilePicker.getDirectoryPath(
       dialogTitle: t.aiWorkspace,
-      initialDirectory: _workspace.isEmpty ? null : _workspace,
+      initialDirectory: _groupPath.isEmpty ? null : _groupPath,
     );
     if (path != null && path.isNotEmpty) {
       await _selectWorkspace(path);
     }
   }
 
-  Future<void> _inputWorkspace() async {
-    final controller = TextEditingController(text: _workspace);
-    final path = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t.aiWorkspace),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: t.aiWorkspaceHint,
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text(t.aiOpen),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (path != null && path.trim().isNotEmpty) {
-      await _selectWorkspace(path);
-    }
-  }
-
-  Future<void> _create() async {
-    if (_workspace.isEmpty) {
-      setState(() => _error = t.aiWorkspaceHint);
-      return;
-    }
+  Future<void> _createInGroup(String groupPath) async {
+    if (groupPath.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final session = await _ai.sessionCreate(
-        workspacePath: _workspace,
+        workspacePath: groupPath,
         model: _model,
         mode: 'build',
       );
       if (!mounted) return;
       setState(() {
-        _sessions = [session, ..._sessions];
         _selected = session;
+        _groupPath = groupPath;
+        _pendingPrompt = null;
+        _pendingAttachments = const [];
+        _busy = false;
       });
       if (!isDesktop) {
         await _pushChat(session);
+      } else {
+        await _refresh();
       }
     } catch (e) {
       if (!mounted) return;
@@ -205,14 +263,47 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     }
   }
 
+  Future<void> _createFromDraft({
+    required String workspacePath,
+    required String text,
+    required String model,
+    required String mode,
+    required List<AttachmentRef> attachments,
+  }) async {
+    final session = await _ai.sessionCreate(
+      workspacePath: workspacePath,
+      model: model,
+      mode: mode,
+    );
+    if (!mounted) return;
+    setState(() {
+      _selected = session;
+      _groupPath = workspacePath;
+      _pendingPrompt = text;
+      _pendingAttachments = attachments;
+    });
+    if (!isDesktop) {
+      await _pushChat(
+        session,
+        prompt: text,
+        attachments: attachments,
+        model: model,
+        mode: mode,
+      );
+    } else {
+      await _refresh();
+    }
+  }
+
   Future<void> _open(SessionSummary session) async {
+    final workspacePath = _groupPathForSession(session);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (_workspace.isNotEmpty) {
-        await _ai.loadSession(session.id, _workspace);
+      if (workspacePath.isNotEmpty) {
+        await _ai.loadSession(session.id, workspacePath);
       }
     } catch (e) {
       if (!mounted) return;
@@ -225,6 +316,9 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     if (!mounted) return;
     setState(() {
       _selected = session;
+      _groupPath = workspacePath;
+      _pendingPrompt = null;
+      _pendingAttachments = const [];
       _busy = false;
     });
     if (!isDesktop) {
@@ -232,19 +326,125 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     }
   }
 
-  Future<void> _pushChat(SessionSummary session) async {
+  Future<void> _pushChat(
+    SessionSummary session, {
+    String prompt = '',
+    List<AttachmentRef> attachments = const [],
+    String model = '',
+    String mode = '',
+  }) async {
     await context.push(
       AppRoute.AI_CHAT,
       extra: {
         'sessionId': session.id,
-        'workspace': _workspace,
+        'workspace': _groupPathForSession(session),
         'title': session.title,
+        'prompt': prompt,
+        'attachments': attachments,
+        'model': model,
+        'mode': mode,
       },
     );
     if (mounted) await _refresh();
   }
 
-  Future<void> _rename(SessionSummary session) async {
+  Future<void> _renameGroup(WorkspaceGroup group) async {
+    final controller = TextEditingController(text: group.workspace.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.aiRenameGroup),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: t.aiGroupName,
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    try {
+      await _ai.workspaceRename(group.workspace.path, trimmed);
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  Future<void> _removeGroup(WorkspaceGroup group) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.aiRemoveGroup),
+        content: Text(t.aiRemoveGroupConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.aiRemoveGroup),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _ai.workspaceRemove(group.workspace.path);
+      if (!mounted) return;
+      setState(() {
+        if (_groupPath == group.workspace.path) {
+          _selected = null;
+          _groupPath = _globalPath;
+        }
+      });
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aiGroupRemoved)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  Future<void> _toggleGroupPin(WorkspaceGroup group) async {
+    try {
+      await _ai.workspacePin(group.workspace.path, !group.workspace.pinned);
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  Future<void> _revealGroup(WorkspaceGroup group) async {
+    try {
+      await _ai.workspaceReveal(group.workspace.path);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  Future<void> _renameSession(SessionSummary session) async {
     final controller = TextEditingController(
       text: session.title.isEmpty ? session.id : session.title,
     );
@@ -278,69 +478,50 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     final trimmed = title?.trim() ?? '';
     if (trimmed.isEmpty) return;
     try {
-      final renamed = await _ai.rename(session.id, trimmed);
-      if (!mounted) return;
-      setState(() {
-        _sessions = [
-          for (final item in _sessions)
-            if (item.id == renamed.id) renamed else item,
-        ];
-        if (_selected?.id == renamed.id) _selected = renamed;
-      });
+      await _ai.rename(session.id, trimmed);
+      await _refresh();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
     }
   }
 
-  Future<void> _fork(SessionSummary session) async {
-    if (_workspace.isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  Future<void> _toggleSessionPin(SessionSummary session) async {
     try {
-      final forked = await _ai.forkSession(session.id, _workspace);
+      await _ai.setPinned(session.id, !session.pinned);
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = aiErrorMessage(e));
+    }
+  }
+
+  Future<void> _forkSession(SessionSummary session) async {
+    final workspacePath = _groupPathForSession(session);
+    try {
+      final forked = await _ai.forkSession(session.id, workspacePath);
       if (!mounted) return;
       setState(() {
-        _sessions = [forked, ..._sessions];
         _selected = forked;
+        _groupPath = workspacePath;
+        _pendingPrompt = null;
+        _pendingAttachments = const [];
       });
-      if (!isDesktop) await _pushChat(forked);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = aiErrorMessage(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _togglePin(SessionSummary session) async {
-    try {
-      final updated = await _ai.setPinned(session.id, !session.pinned);
-      if (!mounted) return;
-      final next = [
-        for (final item in _sessions)
-          if (item.id == updated.id) updated else item,
-      ];
-      next.sort((a, b) {
-        if (a.pinned == b.pinned) return 0;
-        return a.pinned ? -1 : 1;
-      });
-      setState(() {
-        _sessions = next;
-        if (_selected?.id == updated.id) _selected = updated;
-      });
+      if (!isDesktop) {
+        await _pushChat(forked);
+      } else {
+        await _refresh();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
     }
   }
 
-  Future<void> _export(SessionSummary session) async {
-    if (_workspace.isEmpty) return;
+  Future<void> _exportSession(SessionSummary session) async {
+    final workspacePath = _groupPathForSession(session);
     try {
-      final markdown = await _ai.export(session.id, _workspace);
+      final markdown = await _ai.export(session.id, workspacePath);
       await Clipboard.setData(ClipboardData(text: markdown));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -351,14 +532,14 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     }
   }
 
-  Future<void> _delete(SessionSummary session) async {
+  Future<void> _deleteSession(SessionSummary session) async {
     try {
       await _ai.delete(session.id);
       if (!mounted) return;
-      setState(() {
-        _sessions = _sessions.where((s) => s.id != session.id).toList();
-        if (_selected?.id == session.id) _selected = null;
-      });
+      if (_selected?.id == session.id) {
+        setState(() => _selected = null);
+      }
+      await _refresh();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = aiErrorMessage(e));
@@ -366,7 +547,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
   }
 
   void _openSkills() {
-    context.push(AppRoute.AI_SKILLS, extra: {'workspace': _workspace});
+    context.push(AppRoute.AI_SKILLS, extra: {'workspace': _groupPath});
   }
 
   @override
@@ -377,6 +558,11 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
           title: Text(t.aiWork),
           actions: [
             IconButton(
+              tooltip: t.aiSearchHint,
+              onPressed: () => setState(() => _searchOpen = !_searchOpen),
+              icon: const Icon(Icons.search),
+            ),
+            IconButton(
               tooltip: t.aiSkills,
               onPressed: _openSkills,
               icon: const Icon(Icons.extension_outlined),
@@ -386,39 +572,45 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
         body: SafeArea(child: _sidebar(context, mobile: true)),
       );
     }
+
+    final cs = Theme.of(context).colorScheme;
     final workspace = LayoutBuilder(
       builder: (context, constraints) {
-        final sidebarWidth = constraints.maxWidth < 760 ? 240.0 : 280.0;
-        return Row(
+        final width = _sidebarHidden
+            ? 0.0
+            : (constraints.maxWidth < 900 ? 250.0 : 290.0);
+        final content = Row(
           children: [
-            SizedBox(width: sidebarWidth, child: _sidebar(context)),
-            VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+            if (width > 0) SizedBox(width: width, child: _sidebar(context)),
+            if (width > 0) VerticalDivider(width: 1, color: cs.outlineVariant),
             Expanded(child: _chatPane(context)),
           ],
         );
+        return content;
       },
     );
-    if (!widget.showNavigation) return workspace;
-    return Row(
-      children: [
-        const NaviBar(),
-        Expanded(child: workspace),
-      ],
+    if (!widget.showNavigation) {
+      return Scaffold(backgroundColor: cs.surface, body: workspace);
+    }
+    return Scaffold(
+      backgroundColor: cs.surface,
+      body: Row(
+        children: [
+          const NaviBar(),
+          Expanded(child: workspace),
+        ],
+      ),
     );
   }
 
   Widget _sidebar(BuildContext context, {bool mobile = false}) {
     final cs = Theme.of(context).colorScheme;
-    final sessions = _filtered;
     return Material(
       color: cs.surfaceContainerLow,
       child: Column(
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(mobile ? 16 : 16, 14, 8, 6),
+            padding: EdgeInsets.fromLTRB(mobile ? 16 : 14, 12, 6, 4),
             child: Row(
               children: [
                 if (!mobile)
@@ -431,69 +623,81 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                 else
                   const Spacer(),
                 IconButton(
-                  tooltip: t.aiRefresh,
+                  tooltip: _searchOpen ? t.cancel : t.aiSearchHint,
                   visualDensity: VisualDensity.compact,
-                  onPressed: _busy ? null : _refresh,
-                  icon: const Icon(Icons.refresh, size: 20),
+                  onPressed: () => setState(() {
+                    _searchOpen = !_searchOpen;
+                    if (!_searchOpen) {
+                      _search.clear();
+                      _query = '';
+                      _searchResults = const [];
+                    }
+                  }),
+                  icon: Icon(
+                    _searchOpen ? Icons.close : Icons.search,
+                    size: 20,
+                  ),
                 ),
+                if (!mobile)
+                  IconButton(
+                    tooltip: t.aiCollapseSidebar,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _sidebarHidden = true),
+                    icon: const Icon(Icons.chevron_left, size: 20),
+                  ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _workspaceSelector(context),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _create,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(t.aiNewSession),
+          if (_searchOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+              child: TextField(
+                controller: _search,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: t.aiSearchHint,
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: cs.surface,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: _onSearchChanged,
               ),
             ),
-          ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                hintText: t.aiSearchHint,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                filled: true,
-                fillColor: cs.surface,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: _startNewTask,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(t.aiNewTask),
               ),
-              onChanged: (_) => setState(() {}),
             ),
           ),
           if (_busy) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: Text(
                 _error!,
                 style: TextStyle(color: cs.error, fontSize: 12),
               ),
             ),
           Expanded(
-            child: sessions.isEmpty
-                ? _sidebarEmpty(context)
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                    itemCount: sessions.length,
-                    itemBuilder: (context, index) =>
-                        _sessionRow(context, sessions[index]),
-                  ),
+            child: _query.isNotEmpty
+                ? _searchList(context)
+                : (_groups.isEmpty
+                      ? _emptyGroups(context)
+                      : _groupList(context)),
           ),
           Divider(height: 1, color: cs.outlineVariant),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 12, 8),
+            padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
             child: Row(
               children: [
                 IconButton(
@@ -502,13 +706,14 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                   onPressed: _openSkills,
                   icon: const Icon(Icons.extension_outlined, size: 19),
                 ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _statusPill(context),
-                  ),
+                IconButton(
+                  tooltip: t.aiChooseFolder,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _chooseWorkspace,
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 19),
                 ),
+                const Spacer(),
+                _statusPill(context, compact: true),
               ],
             ),
           ),
@@ -517,105 +722,40 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     );
   }
 
-  Widget _workspaceSelector(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final name = _workspace.split(Platform.pathSeparator).last;
-    return PopupMenuButton<String>(
-      tooltip: t.aiSwitchWorkspace,
-      onSelected: (value) {
-        if (value == '__choose') {
-          _chooseWorkspace();
-        } else if (value == '__input') {
-          _inputWorkspace();
-        } else if (value == '__refresh') {
-          _refresh();
-        } else {
-          _selectWorkspace(value);
-        }
-      },
-      itemBuilder: (menuContext) => [
-        for (final workspace in _recent)
-          PopupMenuItem(
-            value: workspace.path,
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.history, size: 18),
-              title: Text(
-                workspace.name.isEmpty ? workspace.path : workspace.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                workspace.path,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        if (_recent.isNotEmpty) const PopupMenuDivider(),
-        PopupMenuItem(
-          value: '__choose',
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.folder_open, size: 18),
-            title: Text(t.aiChooseFolder),
-          ),
-        ),
-        PopupMenuItem(
-          value: '__input',
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.edit_outlined, size: 18),
-            title: Text(t.aiInputPath),
-          ),
-        ),
-        PopupMenuItem(
-          value: '__refresh',
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.refresh, size: 18),
-            title: Text(t.aiRefresh),
-          ),
-        ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.folder_open, size: 18, color: cs.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name.isEmpty ? t.aiWorkspace : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.titleSmall,
-                  ),
-                  Text(
-                    _workspace,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.expand_more, size: 18),
-          ],
-        ),
-      ),
+  Widget _groupList(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+      itemCount: _groups.length,
+      itemBuilder: (context, index) => _groupSection(context, _groups[index]),
     );
   }
 
-  Widget _sidebarEmpty(BuildContext context) {
+  Widget _searchList(BuildContext context) {
+    if (_searchResults.isEmpty) {
+      return Center(child: Text(t.aiNoSessions));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+      itemCount: _searchResults.length,
+      itemBuilder: (context, index) {
+        final session = _searchResults[index];
+        final groupPath = _groupPathForSession(session);
+        final group = _groupForPath(groupPath);
+        return _sessionRow(
+          context,
+          session,
+          groupPath,
+          groupLabel: group?.workspace.kind == 'global'
+              ? t.aiGlobal
+              : group == null
+              ? null
+              : _groupName(group.workspace),
+        );
+      },
+    );
+  }
+
+  Widget _emptyGroups(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
@@ -623,12 +763,13 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.forum_outlined, size: 30, color: cs.outline),
+            Icon(Icons.folder_outlined, size: 30, color: cs.outline),
             const SizedBox(height: 8),
-            Text(
-              t.aiNoSessions,
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
+            Text(t.aiNoGroups, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _chooseWorkspace,
+              child: Text(t.aiChooseFolder),
             ),
           ],
         ),
@@ -636,7 +777,151 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     );
   }
 
-  Widget _sessionRow(BuildContext context, SessionSummary session) {
+  Widget _groupSection(BuildContext context, WorkspaceGroup group) {
+    final cs = Theme.of(context).colorScheme;
+    final workspace = group.workspace;
+    final isGlobal = workspace.kind == 'global';
+    final collapsed = _collapsed.contains(workspace.path);
+    final selectedHere =
+        _selected != null && _groupPathForSession(_selected!) == workspace.path;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: selectedHere
+              ? cs.primary.withValues(alpha: 0.06)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              setState(() {
+                if (collapsed) {
+                  _collapsed.remove(workspace.path);
+                } else {
+                  _collapsed.add(workspace.path);
+                }
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 5, 2, 5),
+              child: Row(
+                children: [
+                  Icon(
+                    collapsed ? Icons.chevron_right : Icons.expand_more,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  Icon(
+                    isGlobal ? Icons.public : Icons.folder_outlined,
+                    size: 17,
+                    color: cs.primary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _groupName(workspace),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        if (!isGlobal)
+                          Text(
+                            workspace.path,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: t.aiNewSession,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _createInGroup(workspace.path),
+                    icon: const Icon(Icons.add, size: 18),
+                  ),
+                  if (!isGlobal)
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_horiz, size: 18),
+                      padding: EdgeInsets.zero,
+                      onSelected: (action) {
+                        switch (action) {
+                          case 'pin':
+                            _toggleGroupPin(group);
+                          case 'reveal':
+                            _revealGroup(group);
+                          case 'rename':
+                            _renameGroup(group);
+                          case 'remove':
+                            _removeGroup(group);
+                        }
+                      },
+                      itemBuilder: (menuContext) => [
+                        PopupMenuItem(
+                          value: 'pin',
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(
+                              workspace.pinned
+                                  ? Icons.push_pin
+                                  : Icons.push_pin_outlined,
+                              size: 18,
+                            ),
+                            title: Text(workspace.pinned ? t.aiUnpin : t.aiPin),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'reveal',
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.folder_open, size: 18),
+                            title: Text(t.aiOpenFolder),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.edit_outlined, size: 18),
+                            title: Text(t.aiRenameGroup),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'remove',
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.remove_circle_outline,
+                              size: 18,
+                            ),
+                            title: Text(t.aiRemoveGroup),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!collapsed)
+          for (final session in group.sessions)
+            _sessionRow(context, session, workspace.path, indented: true),
+      ],
+    );
+  }
+
+  Widget _sessionRow(
+    BuildContext context,
+    SessionSummary session,
+    String groupPath, {
+    bool indented = false,
+    String? groupLabel,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final selected = _selected?.id == session.id;
@@ -647,25 +932,25 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
       _ => Theme.of(context).extension<BuzzingTheme>()?.success ?? Colors.green,
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: EdgeInsets.only(left: indented ? 28 : 4, right: 2, bottom: 1),
       child: Material(
         color: selected
-            ? cs.primary.withValues(alpha: 0.08)
+            ? cs.primary.withValues(alpha: 0.10)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           onTap: () => _open(session),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 9, 2, 9),
+            padding: const EdgeInsets.fromLTRB(8, 7, 0, 7),
             child: Row(
               children: [
                 Icon(
                   session.pinned ? Icons.push_pin : Icons.chat_bubble_outline,
-                  size: 17,
+                  size: 15,
                   color: selected ? cs.primary : cs.onSurfaceVariant,
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,21 +965,21 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                               : FontWeight.w400,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Row(
                         children: [
                           Container(
-                            width: 6,
-                            height: 6,
+                            width: 5,
+                            height: 5,
                             decoration: BoxDecoration(
                               color: statusColor,
                               shape: BoxShape.circle,
                             ),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              session.model.split('/').last,
+                              groupLabel ?? session.model.split('/').last,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: tt.labelSmall,
@@ -706,20 +991,20 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                   ),
                 ),
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_horiz, size: 18),
+                  icon: const Icon(Icons.more_horiz, size: 17),
                   padding: EdgeInsets.zero,
                   onSelected: (action) {
                     switch (action) {
                       case 'pin':
-                        _togglePin(session);
+                        _toggleSessionPin(session);
                       case 'rename':
-                        _rename(session);
+                        _renameSession(session);
                       case 'fork':
-                        _fork(session);
+                        _forkSession(session);
                       case 'export':
-                        _export(session);
+                        _exportSession(session);
                       case 'delete':
-                        _delete(session);
+                        _deleteSession(session);
                     }
                   },
                   itemBuilder: (menuContext) => [
@@ -744,57 +1029,67 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
   Widget _chatPane(BuildContext context) {
     final selected = _selected;
     if (selected == null) {
-      final cs = Theme.of(context).colorScheme;
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.auto_awesome,
-                  size: 30,
-                  color: cs.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                t.aiSelectSession,
-                style: Theme.of(context).textTheme.titleSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _busy ? null : _create,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(t.aiNewSession),
-              ),
-            ],
+      final view = AiNewTaskView(
+        ai: _ai,
+        groups: _groups,
+        selectedGroupPath: _groupPath,
+        onGroupChanged: (path) => setState(() {
+          _groupPath = path;
+        }),
+        onCreate: _createFromDraft,
+      );
+      if (!_sidebarHidden) return view;
+      return Stack(
+        children: [
+          view,
+          Positioned(
+            top: 6,
+            left: 8,
+            child: IconButton.filledTonal(
+              tooltip: t.aiExpandSidebar,
+              onPressed: () => setState(() => _sidebarHidden = false),
+              icon: const Icon(Icons.menu_open, size: 20),
+            ),
           ),
-        ),
+        ],
       );
     }
     return AiChatView(
       key: ValueKey(selected.id),
       sessionId: selected.id,
-      workspace: _workspace,
+      workspace: _groupPathForSession(selected),
       title: selected.title,
-      onSessionChanged: _refresh,
+      initialPrompt: _pendingPrompt ?? '',
+      initialAttachments: _pendingAttachments,
+      onExpandSidebar: _sidebarHidden
+          ? () => setState(() => _sidebarHidden = false)
+          : null,
+      onInspectorOpened: () {
+        final width = MediaQuery.sizeOf(context).width;
+        if (width < 1100) {
+          setState(() => _sidebarHidden = true);
+        }
+      },
+      onSessionChanged: () {
+        setState(() {
+          _pendingPrompt = null;
+          _pendingAttachments = const [];
+        });
+        _refresh();
+      },
       onSessionOpened: (forked) {
-        setState(() => _selected = forked);
+        setState(() {
+          _selected = forked;
+          _groupPath = _groupPathForSession(forked);
+          _pendingPrompt = null;
+          _pendingAttachments = const [];
+        });
         _refresh();
       },
     );
   }
 
-  Widget _statusPill(BuildContext context) {
+  Widget _statusPill(BuildContext context, {bool compact = false}) {
     final bt = Theme.of(context).extension<BuzzingTheme>();
     final state = _status?.state ?? '';
     final ready = state == 'ready';
@@ -819,16 +1114,18 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
             height: 7,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: color),
+          if (!compact) ...[
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: color),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

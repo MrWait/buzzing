@@ -1,3 +1,4 @@
+import 'package:buzzing/models/idl/ai_local.pb.dart';
 import 'package:buzzing/page/ai/ai_chat_view.dart';
 import 'package:flutter/material.dart';
 
@@ -9,11 +10,15 @@ class AiChatPage extends StatelessWidget {
     required this.sessionId,
     required this.workspace,
     required this.title,
+    this.initialPrompt = '',
+    this.initialAttachments = const [],
   });
 
   final String sessionId;
   final String workspace;
   final String title;
+  final String initialPrompt;
+  final List<AttachmentRef> initialAttachments;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +29,8 @@ class AiChatPage extends StatelessWidget {
           workspace: workspace,
           title: title,
           showBack: true,
+          initialPrompt: initialPrompt,
+          initialAttachments: initialAttachments,
         ),
       ),
     );
