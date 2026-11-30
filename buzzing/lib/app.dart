@@ -1,8 +1,12 @@
 import 'package:buzzing/provider/app_state_provider.dart';
 import 'package:buzzing/provider/im_provider.dart';
+
+import 'dart:async';
+
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/utils/platform.dart';
+import 'package:buzzing/utils/window_placement.dart';
 import 'package:buzzing/widget/app_view.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
@@ -22,11 +26,15 @@ class BuzzingApp extends ConsumerStatefulWidget {
 }
 
 class _BuzzingAppState extends ConsumerState<BuzzingApp> with WindowListener {
+  Timer? _windowSaveTimer;
+
   @override
   void initState() {
     super.initState();
     // 全局未读数变化 → 原生 app badge（FlutterAppBadger 调用保持注释，仅接线）
-    ref.read(imProvider).onBadgeChanged = ref.read(appControllerProvider).showBadge;
+    ref.read(imProvider).onBadgeChanged = ref
+        .read(appControllerProvider)
+        .showBadge;
     if (isDesktop) {
       windowManager.addListener(this);
       windowManager.setPreventClose(true);
@@ -35,15 +43,45 @@ class _BuzzingAppState extends ConsumerState<BuzzingApp> with WindowListener {
 
   @override
   void dispose() {
+    _windowSaveTimer?.cancel();
     if (isDesktop) {
       windowManager.removeListener(this);
     }
     super.dispose();
   }
 
+  void _scheduleWindowSave() {
+    if (!isDesktop) return;
+    _windowSaveTimer?.cancel();
+    _windowSaveTimer = Timer(
+      const Duration(milliseconds: 600),
+      () => WindowPlacement.save(),
+    );
+  }
+
+  @override
+  void onWindowResized() => _scheduleWindowSave();
+
+  @override
+  void onWindowMoved() => _scheduleWindowSave();
+
+  @override
+  void onWindowMaximize() => _scheduleWindowSave();
+
+  @override
+  void onWindowUnmaximize() => _scheduleWindowSave();
+
+  @override
+  void onWindowEnterFullScreen() => _scheduleWindowSave();
+
+  @override
+  void onWindowLeaveFullScreen() => _scheduleWindowSave();
+
   @override
   void onWindowClose() async {
     if (!isDesktop) return;
+    _windowSaveTimer?.cancel();
+    await WindowPlacement.save();
     final app = ref.read(appControllerProvider);
     await app.destroyAllSubWindows();
     await windowManager.setPreventClose(false);
@@ -89,7 +127,10 @@ class _BuzzingAppState extends ConsumerState<BuzzingApp> with WindowListener {
             FlutterQuillLocalizations.delegate,
           ],
           locale: locale,
-          supportedLocales: [const Locale('zh', 'CN'), const Locale('en', 'US')],
+          supportedLocales: [
+            const Locale('zh', 'CN'),
+            const Locale('en', 'US'),
+          ],
         )),
       ),
     );
