@@ -2,14 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:buzzing/utils/config/config.dart';
-import 'package:buzzing/utils/logger_util.dart';
 
 class OpenAppService {
   final String token;
 
   String get _base => '${Config.apiUrl()}/openapi/v1';
 
-  OpenAppService({required String token}) : token = token {}
+  OpenAppService({required this.token}) {}
 
   Map<String, String> get _headers => {
     'Authorization': 'Bearer $token',
@@ -159,10 +158,7 @@ class OpenAppService {
     return List<Map<String, dynamic>>.from(r);
   }
 
-  Future<Map<String, dynamic>> addRedirectUri(
-    int appId,
-    String uri,
-  ) async {
+  Future<Map<String, dynamic>> addRedirectUri(int appId, String uri) async {
     return _post('$_base/apps/$appId/redirect-uris', data: {'uri': uri});
   }
 

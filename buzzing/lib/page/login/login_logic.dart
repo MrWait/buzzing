@@ -126,13 +126,13 @@ class LoginLogic extends ChangeNotifier {
           await Apis.login(mobile: phoneCtrl.text, password: pwdCtrl.text);
       account.server = Config.union.config.union;
       await DataPersistence.putAccount(account);
-      L.d("login success, account: ${account}");
+      L.d("login success, account: $account");
       loginAccount = account;
       loginMode = 2;
       notifyListeners();
       return true;
     } catch (e) {
-      L.d('login e: ${e}');
+      L.d('login e: $e');
     } finally {}
     return false;
   }
@@ -228,7 +228,7 @@ class LoginLogic extends ChangeNotifier {
       HttpUtil.resetBaseUrl(url);
       try {
         var config = await Apis.syncConfig();
-        L.d("sync config: ${config}");
+        L.d("sync config: $config");
         if (config != null) {
           union.setConfig(config);
           await DataPersistence.putUnion(union, keyServer: server);
@@ -236,7 +236,7 @@ class LoginLogic extends ChangeNotifier {
           await DataPersistence.putCurrentUnionServer(server);
         }
       } catch (e) {
-        L.w("connect to server error: ${e}");
+        L.w("connect to server error: $e");
       }
     }
     if (union.config.union.isNotEmpty) {

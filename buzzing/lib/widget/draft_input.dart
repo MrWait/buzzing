@@ -6,9 +6,11 @@ import 'package:buzzing/widget/button.dart';
 import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/provider/im_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_macos_permissions/flutter_macos_permissions.dart';
+import 'package:macos_permissions/macos_permissions.dart';
 
 class DraftInput extends ConsumerWidget {
+  const DraftInput({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -37,7 +39,10 @@ class DraftInput extends ConsumerWidget {
                 onTap: () async {
                   if (Platform.isMacOS) {
                     var granted =
-                        await FlutterMacosPermissions.requestScreenRecording();
+                        await MacosPermissions.requestScreenRecording();
+                    if (!granted) {
+                      debugPrint('[draft_input] 屏幕录制权限未授予');
+                    }
                   }
                   await captureScreen(null);
                 },

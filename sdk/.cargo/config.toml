@@ -1,0 +1,4 @@
+# 仓库内 vendored protoc（见 tool/protoc/protoc.sh help）
+# 首次 clone 后执行一次：just protoc_ensure
+[env]
+PROTOC = { value = "../tool/protoc/bin/protoc", relative = true, force = false }

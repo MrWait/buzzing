@@ -6,7 +6,7 @@ import 'package:buzzing/utils/screen_ext.dart';
 
 class PwdInputBox extends StatelessWidget {
   const PwdInputBox({
-    Key? key,
+    super.key,
     required this.controller,
     required this.labelStyle,
     required this.textStyle,
@@ -19,7 +19,7 @@ class PwdInputBox extends StatelessWidget {
     this.inputFormatters,
     this.maxLength,
     this.autofocus = false,
-  }) : super(key: key);
+  });
   final TextStyle labelStyle;
   final TextStyle textStyle;
   final TextStyle hintStyle;
@@ -46,7 +46,7 @@ class PwdInputBox extends StatelessWidget {
         children: [
           Text(t.pwd, style: labelStyle),
           SizedBox(height: 10.h),
-          Container(
+          SizedBox(
             height: 28.h,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -87,9 +87,8 @@ class PwdInputBox extends StatelessWidget {
           controller.clear();
         },
         behavior: HitTestBehavior.translucent,
-        child: Container(
-            child: Image.asset(ImageRes.ic_clearInput,
-                color: clearBtnColor, width: 14.w, height: 14.w)),
+        child: Image.asset(ImageRes.ic_clearInput,
+            color: clearBtnColor, width: 14.w, height: 14.w),
       ));
 
   Widget _eyesBtn() => GestureDetector(
@@ -97,12 +96,10 @@ class PwdInputBox extends StatelessWidget {
           onClickEyesBtn?.call();
         },
         behavior: HitTestBehavior.translucent,
-        child: Container(
-          child: Image.asset(
-              obscureText ? ImageRes.ic_eyeClose : ImageRes.ic_eyeOpen,
-              color: eyesBtnColor,
-              width: 20.w,
-              height: 12.w),
-        ),
+        child: Image.asset(
+            obscureText ? ImageRes.ic_eyeClose : ImageRes.ic_eyeOpen,
+            color: eyesBtnColor,
+            width: 20.w,
+            height: 12.w),
       );
 }

@@ -1,7 +1,6 @@
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/provider/im_provider.dart';
 import 'package:buzzing/provider/office_provider.dart';
-import 'package:buzzing/routes/app_routes.dart';
 import 'package:buzzing/utils/common_utils.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:buzzing/widget/header_bar.dart';
@@ -10,7 +9,6 @@ import 'package:buzzing/widget/navigate_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'office_logic.dart';
 import 'widgets/space_tree.dart';
@@ -44,7 +42,7 @@ class _OfficeDesktop extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
-                Container(child: HeaderBarWindows()),
+                HeaderBarWindows(),
                 Expanded(
                   child: Row(
                     children: [

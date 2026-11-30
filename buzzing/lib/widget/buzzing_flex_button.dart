@@ -9,7 +9,7 @@ class BuzzingFlexButton extends StatelessWidget {
   final int maxLines;
   final MainAxisAlignment mainAxisAlignment;
 
-  BuzzingFlexButton(
+  const BuzzingFlexButton(
       {Key? super.key,
       this.text,
       this.color,
@@ -27,7 +27,7 @@ class BuzzingFlexButton extends StatelessWidget {
             padding: EdgeInsets.only(
                 left: 20.0, top: 10.0, right: 20.0, bottom: 10.0)),
         onPressed: () {
-          this.onPress?.call();
+          onPress?.call();
         },
         child: Flex(
             mainAxisAlignment: mainAxisAlignment,

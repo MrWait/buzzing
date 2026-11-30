@@ -1,21 +1,9 @@
-import "dart:async";
-import "dart:math";
-import "dart:convert";
 
 import 'package:buzzing/page/screenshot/screenshot_view.dart';
-import 'package:buzzing/utils/config/config.dart';
-import 'package:buzzing/utils/platform.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 //import 'package:window_manager/window_manager.dart';
 import 'package:flutter/material.dart';
 //import 'ffi/ffi_cpp.dart' if (dart.library.html) 'ffi_web.dart';
-import 'package:buzzing/utils/env/config_wrapper.dart';
-import 'package:buzzing/utils/env/env_config.dart';
-import 'package:buzzing/page/screenshot/event_widget.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
-import 'package:desktop_lifecycle/desktop_lifecycle.dart';
 
 /// 移动端 Webview 页面，替代桌面子窗口
 class WebviewPage extends StatelessWidget {
@@ -49,11 +37,11 @@ class WebviewPage extends StatelessWidget {
 
 class WebviewWindow extends StatelessWidget {
   WebviewWindow({
-    Key? key,
+    super.key,
     required this.windowController,
     required this.args,
     required this.channel,
-  }) : super(key: key) {
+  }){
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'close':

@@ -1,4 +1,9 @@
 import 'package:buzzing/page/calendar/calendar_view.dart';
+import 'package:buzzing/models/idl/ai_local.pb.dart';
+import 'package:buzzing/page/ai/ai_chat_page.dart';
+import 'package:buzzing/page/ai/ai_work_page.dart';
+import 'package:buzzing/page/ai/ai_settings_page.dart';
+import 'package:buzzing/page/ai/ai_skills_page.dart';
 import 'package:buzzing/page/chat/chat_view.dart';
 import 'package:buzzing/page/chat/group_edit_page.dart';
 import 'package:buzzing/page/chat/group_manage_page.dart';
@@ -75,11 +80,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     GoRoute(
       path: AppRoute.PERSONAL,
-      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const PersonalPage()),
+      pageBuilder: (ctx, state) =>
+          _pageBuilder(ctx, state, const PersonalPage()),
     ),
     GoRoute(
       path: AppRoute.DEVICES,
-      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const DevicesPage()),
+      pageBuilder: (ctx, state) =>
+          _pageBuilder(ctx, state, const DevicesPage()),
     ),
     GoRoute(
       path: AppRoute.SETTINGS,
@@ -91,7 +98,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     GoRoute(
       path: AppRoute.CONTACT_PICKER,
-      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const ContactPickerPage()),
+      pageBuilder: (ctx, state) =>
+          _pageBuilder(ctx, state, const ContactPickerPage()),
     ),
     GoRoute(
       path: AppRoute.OPEN_PLATFORM,
@@ -102,7 +110,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        GroupProfilePage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        GroupProfilePage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -110,7 +120,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        MemberListPage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        MemberListPage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -118,7 +130,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        GroupEditPage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        GroupEditPage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -126,7 +140,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        GroupSharePage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        GroupSharePage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -134,7 +150,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        JoinRequestsPage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        JoinRequestsPage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -142,7 +160,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(
         ctx,
         state,
-        GroupManagePage(chatId: Int64(int.parse(state.pathParameters['chatId']!))),
+        GroupManagePage(
+          chatId: Int64(int.parse(state.pathParameters['chatId']!)),
+        ),
       ),
     ),
     GoRoute(
@@ -150,8 +170,48 @@ final routerProvider = Provider<GoRouter>((ref) {
       pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const VcPage()),
     ),
     GoRoute(
+      path: AppRoute.AI,
+      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const AiWorkPage()),
+    ),
+    GoRoute(
+      path: AppRoute.AI_SETTINGS,
+      pageBuilder: (ctx, state) =>
+          _pageBuilder(ctx, state, const AiSettingsPage()),
+    ),
+    GoRoute(
+      path: AppRoute.AI_SKILLS,
+      pageBuilder: (ctx, state) {
+        final extra = (state.extra as Map?) ?? const {};
+        return _pageBuilder(
+          ctx,
+          state,
+          AiSkillsPage(workspace: extra['workspace'] as String? ?? ''),
+        );
+      },
+    ),
+    GoRoute(
+      path: AppRoute.AI_CHAT,
+      pageBuilder: (ctx, state) {
+        final extra = (state.extra as Map?) ?? const {};
+        return _pageBuilder(
+          ctx,
+          state,
+          AiChatPage(
+            sessionId: extra['sessionId'] as String? ?? '',
+            workspace: extra['workspace'] as String? ?? '',
+            title: extra['title'] as String? ?? '',
+            initialPrompt: extra['prompt'] as String? ?? '',
+            initialAttachments:
+                (extra['attachments'] as List?)?.cast<AttachmentRef>() ??
+                const [],
+          ),
+        );
+      },
+    ),
+    GoRoute(
       path: AppRoute.WEBVIEW,
-      pageBuilder: (ctx, state) => _pageBuilder(ctx, state, const WebviewPage()),
+      pageBuilder: (ctx, state) =>
+          _pageBuilder(ctx, state, const WebviewPage()),
     ),
   ];
 

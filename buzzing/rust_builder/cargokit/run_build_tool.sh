@@ -4,6 +4,21 @@ set -e
 
 BASEDIR=$(dirname "$0")
 
+# ---- buzzing 本地改动：注入 vendored protoc -------------------------------
+# prost-build 通过 PROTOC 环境变量定位 protoc。把仓库内固定版本的 protoc
+# 放到 PATH 前面并导出 PROTOC，避免依赖本机 brew/apt 安装的 protobuf。
+# 详见 tool/protoc/protoc.sh help
+BASEDIR=$(CDPATH= cd -- "$BASEDIR" && pwd)
+_BUZZING_ROOT=$(CDPATH= cd -- "$BASEDIR/../../.." && pwd)
+if [ -f "$_BUZZING_ROOT/tool/protoc/protoc.sh" ]; then
+  if _PROTOC_ENV=$(sh "$_BUZZING_ROOT/tool/protoc/protoc.sh" env); then
+    eval "$_PROTOC_ENV"
+  else
+    echo "warning: vendored protoc 注入失败，回退到系统 protoc" >&2
+  fi
+fi
+# -------------------------------------------------------------------------
+
 mkdir -p "$CARGOKIT_TOOL_TEMP_DIR"
 
 cd "$CARGOKIT_TOOL_TEMP_DIR"

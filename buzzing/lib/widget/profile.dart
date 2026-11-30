@@ -28,7 +28,7 @@ Widget UserMenu(
   final cs = Theme.of(context).colorScheme;
   final tt = Theme.of(context).textTheme;
   final user = im.getUser(id);
-  L.d("[profile] show user menu, id: ${id}, user: ${user?.name}");
+  L.d("[profile] show user menu, id: $id, user: ${user?.name}");
 
   return Material(
     color: Colors.transparent,

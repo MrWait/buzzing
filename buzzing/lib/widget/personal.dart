@@ -56,12 +56,12 @@ class _PersonalPopupState extends ConsumerState<PersonalPopup> {
     if (tenant != null) {
       tenantName = tenant.name;
     }
-    L.w("hero popup, get user: ${widget.id}, ${user}");
+    L.w("hero popup, get user: ${widget.id}, $user");
 
     return CustomPopup(
       backgroundColor: cs.surface,
       arrowColor: cs.surface,
-      content: Container(
+      content: SizedBox(
         width: 280,
         child: Column(
           mainAxisSize: MainAxisSize.min,

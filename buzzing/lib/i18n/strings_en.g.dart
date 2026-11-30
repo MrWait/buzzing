@@ -20,20 +20,21 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	Translations({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
 		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
-		  $meta = meta ?? TranslationMetadata(
+		  _meta = meta ?? TranslationMetadata(
 		    locale: AppLocale.en,
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
 		  ) {
-		$meta.setFlatMapFunction(_flatMapFunction);
+		_meta.setFlatMapFunction(_flatMapFunction);
 	}
 
 	/// Metadata for the translations of <en>.
-	@override final TranslationMetadata<AppLocale, Translations> $meta;
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
 
 	/// Access flat map
-	dynamic operator[](String key) => $meta.getTranslation(key);
+	dynamic operator[](String key) => _meta.getTranslation(key);
 
 	late final Translations _root = this; // ignore: unused_field
 
@@ -2179,6 +2180,489 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// en: 'Translate'
 	String get translate => 'Translate';
+
+	/// en: 'AI Work'
+	String get aiWork => 'AI Work';
+
+	/// en: 'Runtime not started'
+	String get aiRuntimeNotStarted => 'Runtime not started';
+
+	/// en: 'Starting runtime'
+	String get aiRuntimeStarting => 'Starting runtime';
+
+	/// en: 'Runtime ready'
+	String get aiRuntimeReady => 'Runtime ready';
+
+	/// en: 'Runtime unavailable'
+	String get aiRuntimeUnavailable => 'Runtime unavailable';
+
+	/// en: 'Workspace'
+	String get aiWorkspace => 'Workspace';
+
+	/// en: 'Enter a local project directory'
+	String get aiWorkspaceHint => 'Enter a local project directory';
+
+	/// en: 'Open'
+	String get aiOpen => 'Open';
+
+	/// en: 'Refresh'
+	String get aiRefresh => 'Refresh';
+
+	/// en: 'New session'
+	String get aiNewSession => 'New session';
+
+	/// en: 'No sessions'
+	String get aiNoSessions => 'No sessions';
+
+	/// en: 'Session'
+	String get aiSession => 'Session';
+
+	/// en: 'Send'
+	String get aiSend => 'Send';
+
+	/// en: 'Type an instruction, Enter to send'
+	String get aiInputHint => 'Type an instruction, Enter to send';
+
+	/// en: '(no reply text)'
+	String get aiNoText => '(no reply text)';
+
+	/// en: 'Working...'
+	String get aiThinking => 'Working...';
+
+	/// en: 'Something went wrong'
+	String get aiError => 'Something went wrong';
+
+	/// en: 'Export'
+	String get aiExport => 'Export';
+
+	/// en: 'Permission required'
+	String get aiPermission => 'Permission required';
+
+	/// en: 'The agent requested this action'
+	String get aiPermissionHint => 'The agent requested this action';
+
+	/// en: 'Stop'
+	String get aiStop => 'Stop';
+
+	/// en: 'Rename'
+	String get aiRename => 'Rename';
+
+	/// en: 'Enter a new session title'
+	String get aiRenameHint => 'Enter a new session title';
+
+	/// en: 'Search sessions'
+	String get aiSearchHint => 'Search sessions';
+
+	/// en: 'Fork session'
+	String get aiFork => 'Fork session';
+
+	/// en: 'Markdown copied to clipboard'
+	String get aiExportCopied => 'Markdown copied to clipboard';
+
+	/// en: 'Delete'
+	String get aiDelete => 'Delete';
+
+	/// en: 'Copy'
+	String get aiCopy => 'Copy';
+
+	/// en: 'Copied'
+	String get aiCopied => 'Copied';
+
+	/// en: 'Forked session created'
+	String get aiForked => 'Forked session created';
+
+	/// en: 'AI Settings'
+	String get aiSettings => 'AI Settings';
+
+	/// en: 'Runtime'
+	String get aiRuntime => 'Runtime';
+
+	/// en: 'Restart runtime'
+	String get aiRestartRuntime => 'Restart runtime';
+
+	/// en: 'Runtime restarted'
+	String get aiRuntimeRestarted => 'Runtime restarted';
+
+	/// en: 'Providers'
+	String get aiProviders => 'Providers';
+
+	/// en: 'Add provider'
+	String get aiAddProvider => 'Add provider';
+
+	/// en: 'Edit provider'
+	String get aiEditProvider => 'Edit provider';
+
+	/// en: 'No custom providers'
+	String get aiNoProviders => 'No custom providers';
+
+	/// en: 'Provider ID'
+	String get aiProviderId => 'Provider ID';
+
+	/// en: 'e.g. company-ai'
+	String get aiProviderIdHint => 'e.g. company-ai';
+
+	/// en: 'Display name'
+	String get aiProviderName => 'Display name';
+
+	/// en: 'Base URL'
+	String get aiProviderBaseUrl => 'Base URL';
+
+	/// en: 'https://api.example.com/v1'
+	String get aiProviderBaseUrlHint => 'https://api.example.com/v1';
+
+	/// en: 'Models'
+	String get aiProviderModels => 'Models';
+
+	/// en: 'One model ID per line, e.g. gpt-4.1'
+	String get aiProviderModelsHint => 'One model ID per line, e.g. gpt-4.1';
+
+	/// en: 'API Key'
+	String get aiProviderKey => 'API Key';
+
+	/// en: 'Leave empty to keep the saved key'
+	String get aiProviderKeyHint => 'Leave empty to keep the saved key';
+
+	/// en: 'Key saved'
+	String get aiProviderHasKey => 'Key saved';
+
+	/// en: 'No key set'
+	String get aiProviderNoKey => 'No key set';
+
+	/// en: 'Saved. Restart the runtime to apply.'
+	String get aiProviderSaved => 'Saved. Restart the runtime to apply.';
+
+	/// en: 'Provider deleted'
+	String get aiProviderDeleted => 'Provider deleted';
+
+	/// en: 'Test connection'
+	String get aiTest => 'Test connection';
+
+	/// en: 'Testing...'
+	String get aiTesting => 'Testing...';
+
+	/// en: 'Version'
+	String get aiVersion => 'Version';
+
+	/// en: 'Binary'
+	String get aiBinary => 'Binary';
+
+	/// en: 'Models'
+	String get aiModels => 'Models';
+
+	/// en: 'Restart the runtime after changing providers.'
+	String get aiRestartHint => 'Restart the runtime after changing providers.';
+
+	/// en: 'Pin'
+	String get aiPin => 'Pin';
+
+	/// en: 'Unpin'
+	String get aiUnpin => 'Unpin';
+
+	/// en: 'Diagnose'
+	String get aiDiagnose => 'Diagnose';
+
+	/// en: 'Runtime diagnostics'
+	String get aiDiagnoseTitle => 'Runtime diagnostics';
+
+	/// en: 'Attach file'
+	String get aiAttach => 'Attach file';
+
+	/// en: 'Small text files are inlined; binaries are referenced by path'
+	String get aiAttachHint => 'Small text files are inlined; binaries are referenced by path';
+
+	/// en: 'Runtime unavailable. Check that opencode is installed and can start.'
+	String get aiErrRuntime => 'Runtime unavailable. Check that opencode is installed and can start.';
+
+	/// en: 'Model authentication failed. Check the provider API key.'
+	String get aiErrAuth => 'Model authentication failed. Check the provider API key.';
+
+	/// en: 'Rate limited. Try again later.'
+	String get aiErrRateLimited => 'Rate limited. Try again later.';
+
+	/// en: 'Context limit reached. Start a new session or remove attachments.'
+	String get aiErrContext => 'Context limit reached. Start a new session or remove attachments.';
+
+	/// en: 'Workspace or file is not accessible. Check the path and permissions.'
+	String get aiErrWorkspace => 'Workspace or file is not accessible. Check the path and permissions.';
+
+	/// en: 'Local storage error. Restart the app and retry.'
+	String get aiErrStorage => 'Local storage error. Restart the app and retry.';
+
+	/// en: 'Retry'
+	String get aiRetry => 'Retry';
+
+	/// en: 'Tokens'
+	String get aiTokens => 'Tokens';
+
+	/// en: 'Context'
+	String get aiContext => 'Context';
+
+	/// en: 'Recent workspaces'
+	String get aiRecent => 'Recent workspaces';
+
+	/// en: 'Mode'
+	String get aiMode => 'Mode';
+
+	/// en: 'Build'
+	String get aiModeBuild => 'Build';
+
+	/// en: 'Plan'
+	String get aiModePlan => 'Plan';
+
+	/// en: 'Switch mode'
+	String get aiSwitchMode => 'Switch mode';
+
+	/// en: 'Tool'
+	String get aiTool => 'Tool';
+
+	/// en: 'Plan'
+	String get aiPlan => 'Plan';
+
+	/// en: 'Skills'
+	String get aiSkills => 'Skills';
+
+	/// en: 'No skills in this workspace'
+	String get aiNoSkills => 'No skills in this workspace';
+
+	/// en: 'Add skill'
+	String get aiAddSkill => 'Add skill';
+
+	/// en: 'Edit skill'
+	String get aiEditSkill => 'Edit skill';
+
+	/// en: 'Skill ID'
+	String get aiSkillId => 'Skill ID';
+
+	/// en: 'lowercase letters, digits or '-', e.g. code-review'
+	String get aiSkillIdHint => 'lowercase letters, digits or \'-\', e.g. code-review';
+
+	/// en: 'Name'
+	String get aiSkillName => 'Name';
+
+	/// en: 'Description'
+	String get aiSkillDescription => 'Description';
+
+	/// en: 'SKILL.md content'
+	String get aiSkillContent => 'SKILL.md content';
+
+	/// en: 'Explain when to use this skill and the steps to follow'
+	String get aiSkillContentHint => 'Explain when to use this skill and the steps to follow';
+
+	/// en: 'Skill saved'
+	String get aiSkillSaved => 'Skill saved';
+
+	/// en: 'Skill deleted'
+	String get aiSkillDeleted => 'Skill deleted';
+
+	/// en: 'Enabled'
+	String get aiSkillEnabled => 'Enabled';
+
+	/// en: 'Revert file'
+	String get aiRevert => 'Revert file';
+
+	/// en: 'File reverted'
+	String get aiReverted => 'File reverted';
+
+	/// en: 'Restore this file to its content before this edit?'
+	String get aiRevertConfirm => 'Restore this file to its content before this edit?';
+
+	/// en: 'Workspace files'
+	String get aiFiles => 'Workspace files';
+
+	/// en: 'Empty folder'
+	String get aiEmptyDir => 'Empty folder';
+
+	/// en: 'Up'
+	String get aiParent => 'Up';
+
+	/// en: 'File too large'
+	String get aiFileTooLarge => 'File too large';
+
+	/// en: 'Permissions'
+	String get aiPermissions => 'Permissions';
+
+	/// en: 'Edit files'
+	String get aiPermEdit => 'Edit files';
+
+	/// en: 'Shell commands'
+	String get aiPermShell => 'Shell commands';
+
+	/// en: 'Outside workspace'
+	String get aiPermExternal => 'Outside workspace';
+
+	/// en: 'Read .env'
+	String get aiPermReadEnv => 'Read .env';
+
+	/// en: 'Allow'
+	String get aiPermAllow => 'Allow';
+
+	/// en: 'Ask'
+	String get aiPermAsk => 'Ask';
+
+	/// en: 'Deny'
+	String get aiPermDeny => 'Deny';
+
+	/// en: 'Permission policy saved. Restart the runtime to apply.'
+	String get aiPermSaved => 'Permission policy saved. Restart the runtime to apply.';
+
+	/// en: 'High-risk commands (rm -rf / sudo / force push) are always denied.'
+	String get aiPermHint => 'High-risk commands (rm -rf / sudo / force push) are always denied.';
+
+	/// en: 'Save as skill'
+	String get aiSaveSkill => 'Save as skill';
+
+	/// en: 'Generate SKILL.md from this conversation, edit it, then save to the workspace.'
+	String get aiSaveSkillHint => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.';
+
+	/// en: 'Search files'
+	String get aiSearchFiles => 'Search files';
+
+	/// en: 'No matching files'
+	String get aiNoMatches => 'No matching files';
+
+	/// en: 'Results truncated'
+	String get aiSearchTruncated => 'Results truncated';
+
+	/// en: 'Name'
+	String get aiSearchModeName => 'Name';
+
+	/// en: 'Content'
+	String get aiSearchModeContent => 'Content';
+
+	/// en: 'Workspace'
+	String get aiSkillScopeWorkspace => 'Workspace';
+
+	/// en: 'Global'
+	String get aiSkillScopeGlobal => 'Global';
+
+	/// en: 'Local agent workspace'
+	String get aiSubtitle => 'Local agent workspace';
+
+	/// en: 'Enter a local project folder, then create a session'
+	String get aiStartHint => 'Enter a local project folder, then create a session';
+
+	/// en: 'Start a conversation'
+	String get aiWelcomeTitle => 'Start a conversation';
+
+	/// en: 'Pick a workspace and create a session, or continue one from the list.'
+	String get aiWelcomeHint => 'Pick a workspace and create a session, or continue one from the list.';
+
+	/// en: 'Model'
+	String get aiModel => 'Model';
+
+	/// en: 'Sessions you create will appear here'
+	String get aiSessionHint => 'Sessions you create will appear here';
+
+	/// en: 'Choose folder'
+	String get aiChooseFolder => 'Choose folder';
+
+	/// en: 'Enter path'
+	String get aiInputPath => 'Enter path';
+
+	/// en: 'Select a session or start a new one'
+	String get aiSelectSession => 'Select a session or start a new one';
+
+	/// en: 'Switch workspace'
+	String get aiSwitchWorkspace => 'Switch workspace';
+
+	/// en: 'Global'
+	String get aiGlobal => 'Global';
+
+	/// en: 'Session panel'
+	String get aiInspector => 'Session panel';
+
+	/// en: 'Overview'
+	String get aiOverview => 'Overview';
+
+	/// en: 'Files'
+	String get aiFilesTab => 'Files';
+
+	/// en: 'Tools'
+	String get aiToolsTab => 'Tools';
+
+	/// en: 'Session info'
+	String get aiSessionInfo => 'Session info';
+
+	/// en: 'Status'
+	String get aiStatus => 'Status';
+
+	/// en: 'Tool calls'
+	String get aiToolCount => 'Tool calls';
+
+	/// en: 'Changed files'
+	String get aiChangedFiles => 'Changed files';
+
+	/// en: 'No file changes'
+	String get aiNoChanges => 'No file changes';
+
+	/// en: 'No tool calls'
+	String get aiNoTools => 'No tool calls';
+
+	/// en: 'AI Work, at your service'
+	String get aiNewTaskTitle => 'AI Work, at your service';
+
+	/// en: 'What can I do today? @ add context, / use skills or commands'
+	String get aiNewTaskHint => 'What can I do today? @ add context, / use skills or commands';
+
+	/// en: 'Select group'
+	String get aiSelectGroup => 'Select group';
+
+	/// en: 'Code'
+	String get aiTemplateCode => 'Code';
+
+	/// en: 'Analyze project'
+	String get aiTemplateAnalyze => 'Analyze project';
+
+	/// en: 'Write docs'
+	String get aiTemplateDoc => 'Write docs';
+
+	/// en: 'Debug'
+	String get aiTemplateDebug => 'Debug';
+
+	/// en: 'Injected: project tree'
+	String get aiInjectedTree => 'Injected: project tree';
+
+	/// en: 'Attached: README.md'
+	String get aiInjectedReadme => 'Attached: README.md';
+
+	/// en: 'Collapse sessions'
+	String get aiCollapseSidebar => 'Collapse sessions';
+
+	/// en: 'Expand sessions'
+	String get aiExpandSidebar => 'Expand sessions';
+
+	/// en: 'Remove group'
+	String get aiRemoveGroup => 'Remove group';
+
+	/// en: 'Rename group'
+	String get aiRenameGroup => 'Rename group';
+
+	/// en: 'Open folder'
+	String get aiOpenFolder => 'Open folder';
+
+	/// en: 'Group removed. Its sessions moved to Global.'
+	String get aiGroupRemoved => 'Group removed. Its sessions moved to Global.';
+
+	/// en: 'Removing this group moves its sessions to Global. No files are deleted. Continue?'
+	String get aiRemoveGroupConfirm => 'Removing this group moves its sessions to Global. No files are deleted. Continue?';
+
+	/// en: 'Group name'
+	String get aiGroupName => 'Group name';
+
+	/// en: 'Add group'
+	String get aiAddGroup => 'Add group';
+
+	/// en: 'No groups'
+	String get aiNoGroups => 'No groups';
+
+	/// en: 'Search results'
+	String get aiSearchResults => 'Search results';
+
+	/// en: 'AI-generated content. Please verify important information.'
+	String get aiDisclaimer => 'AI-generated content. Please verify important information.';
+
+	/// en: 'New task'
+	String get aiNewTask => 'New task';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -2904,6 +3388,167 @@ extension on Translations {
 			'pending' => 'Pending',
 			'sent' => 'Sent',
 			'translate' => 'Translate',
+			'aiWork' => 'AI Work',
+			'aiRuntimeNotStarted' => 'Runtime not started',
+			'aiRuntimeStarting' => 'Starting runtime',
+			'aiRuntimeReady' => 'Runtime ready',
+			'aiRuntimeUnavailable' => 'Runtime unavailable',
+			'aiWorkspace' => 'Workspace',
+			'aiWorkspaceHint' => 'Enter a local project directory',
+			'aiOpen' => 'Open',
+			'aiRefresh' => 'Refresh',
+			'aiNewSession' => 'New session',
+			'aiNoSessions' => 'No sessions',
+			'aiSession' => 'Session',
+			'aiSend' => 'Send',
+			'aiInputHint' => 'Type an instruction, Enter to send',
+			'aiNoText' => '(no reply text)',
+			'aiThinking' => 'Working...',
+			'aiError' => 'Something went wrong',
+			'aiExport' => 'Export',
+			'aiPermission' => 'Permission required',
+			'aiPermissionHint' => 'The agent requested this action',
+			'aiStop' => 'Stop',
+			'aiRename' => 'Rename',
+			'aiRenameHint' => 'Enter a new session title',
+			'aiSearchHint' => 'Search sessions',
+			'aiFork' => 'Fork session',
+			'aiExportCopied' => 'Markdown copied to clipboard',
+			'aiDelete' => 'Delete',
+			'aiCopy' => 'Copy',
+			'aiCopied' => 'Copied',
+			'aiForked' => 'Forked session created',
+			'aiSettings' => 'AI Settings',
+			'aiRuntime' => 'Runtime',
+			'aiRestartRuntime' => 'Restart runtime',
+			'aiRuntimeRestarted' => 'Runtime restarted',
+			'aiProviders' => 'Providers',
+			'aiAddProvider' => 'Add provider',
+			'aiEditProvider' => 'Edit provider',
+			'aiNoProviders' => 'No custom providers',
+			'aiProviderId' => 'Provider ID',
+			'aiProviderIdHint' => 'e.g. company-ai',
+			'aiProviderName' => 'Display name',
+			'aiProviderBaseUrl' => 'Base URL',
+			'aiProviderBaseUrlHint' => 'https://api.example.com/v1',
+			'aiProviderModels' => 'Models',
+			'aiProviderModelsHint' => 'One model ID per line, e.g. gpt-4.1',
+			'aiProviderKey' => 'API Key',
+			'aiProviderKeyHint' => 'Leave empty to keep the saved key',
+			'aiProviderHasKey' => 'Key saved',
+			'aiProviderNoKey' => 'No key set',
+			'aiProviderSaved' => 'Saved. Restart the runtime to apply.',
+			'aiProviderDeleted' => 'Provider deleted',
+			'aiTest' => 'Test connection',
+			'aiTesting' => 'Testing...',
+			'aiVersion' => 'Version',
+			'aiBinary' => 'Binary',
+			'aiModels' => 'Models',
+			'aiRestartHint' => 'Restart the runtime after changing providers.',
+			'aiPin' => 'Pin',
+			'aiUnpin' => 'Unpin',
+			'aiDiagnose' => 'Diagnose',
+			'aiDiagnoseTitle' => 'Runtime diagnostics',
+			'aiAttach' => 'Attach file',
+			'aiAttachHint' => 'Small text files are inlined; binaries are referenced by path',
+			'aiErrRuntime' => 'Runtime unavailable. Check that opencode is installed and can start.',
+			'aiErrAuth' => 'Model authentication failed. Check the provider API key.',
+			'aiErrRateLimited' => 'Rate limited. Try again later.',
+			'aiErrContext' => 'Context limit reached. Start a new session or remove attachments.',
+			'aiErrWorkspace' => 'Workspace or file is not accessible. Check the path and permissions.',
+			'aiErrStorage' => 'Local storage error. Restart the app and retry.',
+			'aiRetry' => 'Retry',
+			'aiTokens' => 'Tokens',
+			'aiContext' => 'Context',
+			'aiRecent' => 'Recent workspaces',
+			'aiMode' => 'Mode',
+			'aiModeBuild' => 'Build',
+			'aiModePlan' => 'Plan',
+			'aiSwitchMode' => 'Switch mode',
+			'aiTool' => 'Tool',
+			'aiPlan' => 'Plan',
+			'aiSkills' => 'Skills',
+			'aiNoSkills' => 'No skills in this workspace',
+			'aiAddSkill' => 'Add skill',
+			'aiEditSkill' => 'Edit skill',
+			'aiSkillId' => 'Skill ID',
+			'aiSkillIdHint' => 'lowercase letters, digits or \'-\', e.g. code-review',
+			'aiSkillName' => 'Name',
+			'aiSkillDescription' => 'Description',
+			'aiSkillContent' => 'SKILL.md content',
+			'aiSkillContentHint' => 'Explain when to use this skill and the steps to follow',
+			'aiSkillSaved' => 'Skill saved',
+			'aiSkillDeleted' => 'Skill deleted',
+			'aiSkillEnabled' => 'Enabled',
+			'aiRevert' => 'Revert file',
+			'aiReverted' => 'File reverted',
+			'aiRevertConfirm' => 'Restore this file to its content before this edit?',
+			'aiFiles' => 'Workspace files',
+			'aiEmptyDir' => 'Empty folder',
+			'aiParent' => 'Up',
+			'aiFileTooLarge' => 'File too large',
+			'aiPermissions' => 'Permissions',
+			'aiPermEdit' => 'Edit files',
+			'aiPermShell' => 'Shell commands',
+			'aiPermExternal' => 'Outside workspace',
+			'aiPermReadEnv' => 'Read .env',
+			'aiPermAllow' => 'Allow',
+			'aiPermAsk' => 'Ask',
+			'aiPermDeny' => 'Deny',
+			'aiPermSaved' => 'Permission policy saved. Restart the runtime to apply.',
+			'aiPermHint' => 'High-risk commands (rm -rf / sudo / force push) are always denied.',
+			'aiSaveSkill' => 'Save as skill',
+			'aiSaveSkillHint' => 'Generate SKILL.md from this conversation, edit it, then save to the workspace.',
+			'aiSearchFiles' => 'Search files',
+			'aiNoMatches' => 'No matching files',
+			'aiSearchTruncated' => 'Results truncated',
+			'aiSearchModeName' => 'Name',
+			'aiSearchModeContent' => 'Content',
+			'aiSkillScopeWorkspace' => 'Workspace',
+			'aiSkillScopeGlobal' => 'Global',
+			'aiSubtitle' => 'Local agent workspace',
+			'aiStartHint' => 'Enter a local project folder, then create a session',
+			'aiWelcomeTitle' => 'Start a conversation',
+			'aiWelcomeHint' => 'Pick a workspace and create a session, or continue one from the list.',
+			'aiModel' => 'Model',
+			'aiSessionHint' => 'Sessions you create will appear here',
+			'aiChooseFolder' => 'Choose folder',
+			'aiInputPath' => 'Enter path',
+			'aiSelectSession' => 'Select a session or start a new one',
+			'aiSwitchWorkspace' => 'Switch workspace',
+			'aiGlobal' => 'Global',
+			'aiInspector' => 'Session panel',
+			'aiOverview' => 'Overview',
+			'aiFilesTab' => 'Files',
+			'aiToolsTab' => 'Tools',
+			'aiSessionInfo' => 'Session info',
+			'aiStatus' => 'Status',
+			'aiToolCount' => 'Tool calls',
+			'aiChangedFiles' => 'Changed files',
+			'aiNoChanges' => 'No file changes',
+			'aiNoTools' => 'No tool calls',
+			'aiNewTaskTitle' => 'AI Work, at your service',
+			'aiNewTaskHint' => 'What can I do today? @ add context, / use skills or commands',
+			'aiSelectGroup' => 'Select group',
+			'aiTemplateCode' => 'Code',
+			'aiTemplateAnalyze' => 'Analyze project',
+			'aiTemplateDoc' => 'Write docs',
+			'aiTemplateDebug' => 'Debug',
+			'aiInjectedTree' => 'Injected: project tree',
+			'aiInjectedReadme' => 'Attached: README.md',
+			'aiCollapseSidebar' => 'Collapse sessions',
+			'aiExpandSidebar' => 'Expand sessions',
+			'aiRemoveGroup' => 'Remove group',
+			'aiRenameGroup' => 'Rename group',
+			'aiOpenFolder' => 'Open folder',
+			'aiGroupRemoved' => 'Group removed. Its sessions moved to Global.',
+			'aiRemoveGroupConfirm' => 'Removing this group moves its sessions to Global. No files are deleted. Continue?',
+			'aiGroupName' => 'Group name',
+			'aiAddGroup' => 'Add group',
+			'aiNoGroups' => 'No groups',
+			'aiSearchResults' => 'Search results',
+			'aiDisclaimer' => 'AI-generated content. Please verify important information.',
+			'aiNewTask' => 'New task',
 			_ => null,
 		};
 	}

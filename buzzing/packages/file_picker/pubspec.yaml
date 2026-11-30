@@ -1,0 +1,54 @@
+name: file_picker
+description: A package that allows you to use a native file explorer to pick single or multiple absolute file paths, with extension filtering support.
+homepage: https://github.com/miguelpruivo/plugins_flutter_file_picker
+repository: https://github.com/miguelpruivo/flutter_file_picker
+issue_tracker: https://github.com/miguelpruivo/flutter_file_picker/issues
+version: 11.0.3+1
+
+# fork 自 pub.dev 的 file_picker 11.0.3（buzzing 本地维护）
+# 唯一改动：android/build.gradle 的 Kotlin 插件探测逻辑，使其在
+# AGP 9 + android.builtInKotlin=false（Flutter 3.50 默认）下仍能编译 Kotlin 源码。
+# 详见该文件顶部注释。其余 Dart / Android / iOS / macOS 源码与上游一致。
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+  flutter_plugin_android_lifecycle: ^2.0.22
+  plugin_platform_interface: ^2.1.8
+  ffi: ^2.1.3
+  path: ^1.9.0
+  win32: ^5.9.0
+  cross_file: ^0.3.4+2
+  web: ^1.1.0
+  dbus: ^0.7.11
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.mr.flutter.plugin.filepicker
+        pluginClass: FilePickerPlugin
+      ios:
+        pluginClass: FilePickerPlugin
+      web:
+        pluginClass: FilePickerWeb
+        fileName: src/platform/web/file_picker_web.dart
+      macos:
+        pluginClass: FilePickerPlugin
+        dartPluginClass: FilePickerMacOS
+      windows:
+        dartPluginClass: FilePickerWindows
+      linux:
+        dartPluginClass: FilePickerLinux

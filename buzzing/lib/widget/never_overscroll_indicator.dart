@@ -4,7 +4,7 @@ class NeverOverScrollIndicator extends StatelessWidget {
   final bool needOverload;
   final Widget? child;
 
-  NeverOverScrollIndicator({this.child, this.needOverload = true});
+  const NeverOverScrollIndicator({super.key, this.child, this.needOverload = true});
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +17,7 @@ class NeverOverScrollIndicator extends StatelessWidget {
 
 class NeverOverScrollBehavior extends ScrollBehavior {
   final bool needOverload;
-  NeverOverScrollBehavior({this.needOverload = true});
+  const NeverOverScrollBehavior({this.needOverload = true});
 
   @override
   Widget buildOverscrollIndicator(

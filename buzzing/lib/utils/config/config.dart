@@ -1,15 +1,11 @@
-import 'dart:convert';
-
-import 'package:buzzing/ffi/rust/frb_generated.dart';
 import 'package:buzzing/models/model.dart';
-import 'package:buzzing/utils/data_persistence.dart';
 import 'package:buzzing/utils/net/http_util.dart';
-import 'package:buzzing/utils/logger_util.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sp_util/sp_util.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:buzzing/utils/window_placement.dart';
 
 class Config {
   static const PAGE_SIZE = 20;
@@ -40,15 +36,10 @@ class Config {
 
     if (isDesktop) {
       await windowManager.ensureInitialized();
-      WindowOptions windowOptions = WindowOptions(
-        size: Size(800, 600),
-        center: true,
-        backgroundColor: Colors.transparent,
-        skipTaskbar: false,
-        titleBarStyle: TitleBarStyle.hidden,
-      );
-      windowManager.waitUntilReadyToShow(windowOptions, () async {
+      final placement = await WindowPlacement.load();
+      windowManager.waitUntilReadyToShow(placement.options, () async {
         await windowManager.show();
+        await WindowPlacement.apply(placement);
         await windowManager.focus();
       });
     }

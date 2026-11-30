@@ -60,6 +60,7 @@ cbm:
 # 客户端生成 protobuf 的 idl
 [working-directory('buzzing')]
 cidl:
+    sh {{justfile_directory()}}/tool/protoc/protoc.sh ensure
     python3 util.py -c idl -t dart -s ../proto -o ./lib/models/idl/ || python util.py -c idl -t dart -s ../proto -o ./lib/models/idl/
 
 # 客户端生成 debug 模式 SDK
@@ -133,6 +134,15 @@ backend_test_smoke:
 # install protoc-gen-dart
 install_protoc_dart:
     dart pub global activate protoc_plugin
+
+# 准备仓库内 vendored protoc（固定版本，见 tool/protoc/protoc.sh help）
+# 不依赖也不修改系统的 brew/apt protobuf，避免影响其它项目
+protoc_ensure:
+    sh {{justfile_directory()}}/tool/protoc/protoc.sh ensure
+
+# 查看 vendored protoc 状态与路径
+protoc_status:
+    sh {{justfile_directory()}}/tool/protoc/protoc.sh status
 
 # Web 前端开发服务器 (http://localhost:5173)
 [working-directory('frontend')]

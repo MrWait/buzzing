@@ -42,7 +42,7 @@ class MeetingHomeLogic extends ChangeNotifier {
     sdk.regPushCallback(Command.MEETING_PUSH_UPDATE.value, (List<int> data) {
       try {
         var push = MeetingPushUpdate.fromBuffer(data);
-        L.d('meeting push update: action=${push.action}, meeting=${push.meeting?.roomId}');
+        L.d('meeting push update: action=${push.action}, meeting=${push.meeting.roomId}');
         loadMeetings();
       } catch (e) {
         L.e('meeting push parse error: $e');

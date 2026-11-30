@@ -22,16 +22,17 @@ files = [
       "search.proto",
       "timer.proto",
       "translate.proto",
+      "ai_local.proto",
 ]
 
 [rust]
 ignore = []
 
 [golang]
-ignore = ["service.proto"]
+ignore = ["service.proto", "ai_local.proto"]
 
 [dart]
 ignore = []
 
 [python]
-ignore = []
+ignore = ["ai_local.proto"]

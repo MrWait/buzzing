@@ -38,6 +38,7 @@ files = [
     "typing.proto",
     "search.proto",
     "timer.proto",
+    "ai_local.proto",
     "translate.proto",
     "openapp.proto",
     "setting.proto",
@@ -68,6 +69,22 @@ def logw(msg):
 def install_plugin():
     pass
 
+def resolve_protoc():
+    """优先使用仓库内 vendored protoc（tool/protoc），不可用时回退到 PATH 中的 protoc。"""
+    env_protoc = os.environ.get("PROTOC")
+    if env_protoc and os.path.exists(env_protoc):
+        return env_protoc
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("protoc", "protoc.exe"):
+        candidate = os.path.join(repo_root, "tool", "protoc", "bin", name)
+        if os.path.exists(candidate):
+            return candidate
+    return "protoc"
+
+
+PROTOC = resolve_protoc()
+
 def protoc_plugin():
     plugin = ''
     if sys.platform == 'win32':
@@ -76,7 +93,7 @@ def protoc_plugin():
 
 def gen_command_dart(p, src, out, plugin):
     source = src + "/" + p
-    cmd = (f"protoc "
+    cmd = (f"{shlex.quote(PROTOC)} "
            f"--proto_path='{src}' "
            f" --dart_out='{out}' '{source}' "
            )

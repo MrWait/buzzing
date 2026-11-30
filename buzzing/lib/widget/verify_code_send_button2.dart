@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:dart_date/dart_date.dart';
 
@@ -13,11 +12,11 @@ class VerifyCodeSendButton2 extends StatefulWidget {
   final int uniqueID;
 
   const VerifyCodeSendButton2({
-    Key? key,
+    super.key,
     this.uniqueID = 0,
     this.sec = 60,
     required this.onTapCallback,
-  }) : super(key: key);
+  });
   @override
   State<StatefulWidget> createState() => _VerifyCodeSendButtonState();
 }

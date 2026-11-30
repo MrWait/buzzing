@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 class ModifyScopeDialog extends StatelessWidget {
   final bool isDelete;
 
-  const ModifyScopeDialog({this.isDelete = false});
+  const ModifyScopeDialog({super.key, this.isDelete = false});
 
   @override
   Widget build(BuildContext context) {

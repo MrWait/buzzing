@@ -163,6 +163,12 @@ class AndroidEnvironment {
       '_CARGOKIT_NDK_LINK_TARGET': targetArg,
       '_CARGOKIT_NDK_LINK_CLANG': ccValue,
       'CARGOKIT_TOOL_TEMP_DIR': toolTempDir,
+      // 依赖 CMake 的 crate（如 aws-lc-sys / ring）不会从 CC 反推 NDK 位置，
+      // 必须显式提供，否则 cmake 报 "Neither the NDK or a standalone toolchain
+      // was found"。cargokit 上游只传了 CC/AR，Android 构建会因此失败。
+      'ANDROID_NDK_ROOT': ndkPath,
+      'ANDROID_NDK_HOME': ndkPath,
+      'ANDROID_NDK': ndkPath,
     };
   }
 

@@ -1,6 +1,4 @@
-import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/utils/common_utils.dart';
-import 'package:buzzing/utils/platform.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:buzzing/provider/page_providers.dart';
 import 'package:buzzing/models/idl/entity.pb.dart';
@@ -19,7 +17,7 @@ import 'login_logic.dart';
 
 class TenantBrief extends StatelessWidget {
   final LoginUser user;
-  TenantBrief(LoginUser user) : user = user;
+  const TenantBrief(this.user, {super.key});
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -41,19 +39,19 @@ class TenantBrief extends StatelessWidget {
       );
     }
 
-    tenantName += "(" + user.tenant.id.toString() + ")";
-    return Container(
-      child: Row(
-        children: [
-          avatar,
-          Text(tenantName, style: tt.bodySmall?.copyWith(color: cs.primary)),
-        ],
-      ),
+    tenantName += "(${user.tenant.id})";
+    return Row(
+      children: [
+        avatar,
+        Text(tenantName, style: tt.bodySmall?.copyWith(color: cs.primary)),
+      ],
     );
   }
 }
 
 class LoginPage extends ConsumerWidget {
+  const LoginPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final logic = ref.watch(loginLogicProvider);

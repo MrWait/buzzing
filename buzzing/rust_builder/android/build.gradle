@@ -3,18 +3,6 @@
 group 'com.flutter_rust_bridge.rust_lib_buzzing'
 version '1.0'
 
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        // The Android Gradle Plugin knows how to build native code with the NDK.
-        classpath 'com.android.tools.build:gradle:7.3.0'
-    }
-}
-
 rootProject.allprojects {
     repositories {
         google()
@@ -22,6 +10,10 @@ rootProject.allprojects {
     }
 }
 
+// 上游模板（flutter_rust_bridge 生成的 rust_builder）在这里钉死了
+// classpath 'com.android.tools.build:gradle:7.3.0'。AGP 7 与 Gradle 9 不兼容，
+// 而且独立 classpath 会把本子项目隔离到单独 classloader，拿不到根工程的 AGP/KGP。
+// 根工程已通过 settings.gradle.kts 的 plugins 块声明 AGP 9.3.1，这里无需重复。
 apply plugin: 'com.android.library'
 
 android {
@@ -29,9 +21,9 @@ android {
         namespace 'com.flutter_rust_bridge.rust_lib_buzzing'
     }
 
-    // Bumping the plugin compileSdkVersion requires all clients of this plugin
-    // to bump the version in their app.
-    compileSdkVersion 33
+    // 跟随宿主工程的 compileSdk。上游写死 33 会被 AGP 9 的 AAR metadata 校验拒绝
+    // （androidx.fragment 1.7.1 等依赖要求 compileSdk >= 34）。
+    compileSdk flutter.compileSdkVersion
 
     // Use the NDK version
     // declared in /android/app/build.gradle file of the Flutter project.
@@ -40,12 +32,12 @@ android {
     ndkVersion android.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        minSdkVersion 19
+        minSdkVersion flutter.minSdkVersion
     }
 }
 

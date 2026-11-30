@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:buzzing/models/const.dart';
 import 'package:buzzing/models/idl/chat.pb.dart';
 import 'package:buzzing/models/idl/dept.pb.dart';
 import 'package:buzzing/models/idl/mute.pb.dart';
@@ -18,7 +17,6 @@ import 'package:buzzing/event/event_bus.dart';
 import 'package:buzzing/models/idl/command.pb.dart';
 import 'package:buzzing/models/idl/feed.pb.dart';
 import 'package:buzzing/models/idl/entity.pb.dart';
-import 'package:buzzing/models/idl/sdk.pb.dart';
 import 'package:buzzing/models/idl/pin.pb.dart';
 import 'package:buzzing/models/idl/thread.pb.dart';
 import 'package:buzzing/models/idl/typing.pb.dart';
@@ -26,10 +24,7 @@ import 'package:buzzing/models/idl/presence.pb.dart';
 import 'package:buzzing/models/idl/search.pb.dart';
 import 'package:buzzing/models/idl/translate.pb.dart';
 import 'package:buzzing/utils/logger_util.dart';
-import 'package:buzzing/widget/feedcard.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/animation.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill/quill_delta.dart';
 import 'package:fixnum/fixnum.dart';
@@ -189,21 +184,21 @@ class ImController extends ChangeNotifier {
   }
 
   Int64 getUserVer(Int64 id) {
-    if (this.userVers.containsKey(id)) {
+    if (userVers.containsKey(id)) {
       return userVers[id]!.ver;
     } else {
-      this.userVers[id] = UserVer(Int64(0), null);
+      userVers[id] = UserVer(Int64(0), null);
       return userVers[id]!.ver;
     }
   }
 
   User? getUser(Int64 id) {
     if (userVers.containsKey(id) && userVers[id]?.user != null) {
-      L.d("[IM] user exist: ${id}");
+      L.d("[IM] user exist: $id");
     } else {
       L.d("[IM] user not exist, pull from sdk");
       Future.delayed(Duration.zero, () async {
-        var user = await this.getUserInfo(id);
+        var user = await getUserInfo(id);
       });
     }
     return userVers[id]?.user;
@@ -299,7 +294,7 @@ class ImController extends ChangeNotifier {
   }
 
   void setUserId(Int64 id) {
-    this.userId = id;
+    userId = id;
     Future.delayed(Duration.zero, () async {
       var req = GetUserByIdsRequest.create();
       req.ids.add(id);
@@ -309,11 +304,11 @@ class ImController extends ChangeNotifier {
       );
       if (result.data != null) {
         var resp = GetUserByIdsResponse.fromBuffer(result.data!);
-        L.d("get user info: ${resp} ");
+        L.d("get user info: $resp ");
         for (var u in resp.users) {
           if (u.id == id) {
-            this.user = u;
-            this.avatar = u.avatar;
+            user = u;
+            avatar = u.avatar;
             notifyListeners();
           }
         }
@@ -322,7 +317,7 @@ class ImController extends ChangeNotifier {
   }
 
   Future<User?> getUserInfo(Int64 id) async {
-    L.d("[IM] get user info start: ${id}");
+    L.d("[IM] get user info start: $id");
     var user = userVers[id]?.user;
     if (user == null) {
       var req = GetUserByIdsRequest.create();
@@ -353,7 +348,7 @@ class ImController extends ChangeNotifier {
         }
       }
     }
-    L.d("[IM] get user info, ${user}");
+    L.d("[IM] get user info, $user");
     return user;
   }
 
@@ -394,14 +389,14 @@ class ImController extends ChangeNotifier {
       }
       return 1;
     });
-    L.d("feed list: ${feedList}");
+    L.d("feed list: $feedList");
     notifyListeners();
     return msgIds;
   }
 
   void updateMessage(List<Int64>? referIds, List<Int64> curMsgIds) {
     L.d(
-      "update message, referIds: ${referIds}, curMsgIds: ${curMsgIds}, : ${entity.messages.keys}",
+      "update message, referIds: $referIds, curMsgIds: $curMsgIds, : ${entity.messages.keys}",
     );
     if (referIds != null) {
       entity.messages.removeWhere((id, msg) {
@@ -420,7 +415,7 @@ class ImController extends ChangeNotifier {
           );
         }
       });
-      L.d("messagePosList: ${messagePosList}");
+      L.d("messagePosList: $messagePosList");
       messagePosList.sort((l, r) {
         if (l.pos < r.pos) {
           return -1;
@@ -484,7 +479,7 @@ class ImController extends ChangeNotifier {
   }
 
   void enterChat(Int64 id) {
-    L.d("enter chat ${id}, cur: ${chatId}");
+    L.d("enter chat $id, cur: $chatId");
     if (chatId != id) {
 isGroupProfileOpen = false;
     isGroupMemberListOpen = false;
@@ -501,27 +496,27 @@ isGroupProfileOpen = false;
         preloadMessage(chatId, chat.lastMessagePos, 30);
         loadMentionCandidates();
       } else {
-        L.w("chat not exists: ${id}");
+        L.w("chat not exists: $id");
       }
     }
   }
 
   void onPushFeedList(List<int> data) {
     var push = PushFeedList.fromBuffer(data);
-    L.d("sdk push feed list, ver: ${ver}, ${push}");
+    L.d("sdk push feed list, ver: $ver, $push");
     mergeEntity(push.entity);
   }
 
   void onPushMessages(List<int> data) {
     var push = PushMessages.fromBuffer(data);
     var entity = push.entity;
-    var annDetail = entity?.messages.values
+    var annDetail = entity.messages.values
         .where((m) => m.tpy == MessageType.ANNOUNCEMENT.value)
         .map((m) => "id=${m.id} status=${m.status} chatId=${m.chatId}")
         .toList();
     L.d(
-        "sdk push message list, chatId=${chatId}, msgCnt=${entity?.messages.length}, "
-        "announcement=${annDetail}, all=${push}");
+        "sdk push message list, chatId=$chatId, msgCnt=${entity.messages.length}, "
+        "announcement=$annDetail, all=$push");
     mergeEntity(push.entity);
   }
 
@@ -529,7 +524,7 @@ isGroupProfileOpen = false;
   // 与 PushFeedList 同构（合并实体 + 刷新会话列表）。
   void onPushChatUpdate(List<int> data) {
     var push = PushChatUpdate.fromBuffer(data);
-    L.d("sdk push chat update, ${push}");
+    L.d("sdk push chat update, $push");
     mergeEntity(push.entity);
   }
 
@@ -600,7 +595,7 @@ isGroupProfileOpen = false;
     var sideLen = src.readstates.length + src.reactions.length;
     var chatLen = src.chats.length;
     L.d(
-      "merge entity, chatId: ${chatId}, feeds: ${src.feeds.keys}, chats: ${src.chats.keys}, messages: ${src.messages.keys}, readstates: ${src.readstates.keys}, reactions: ${src.reactions.keys}",
+      "merge entity, chatId: $chatId, feeds: ${src.feeds.keys}, chats: ${src.chats.keys}, messages: ${src.messages.keys}, readstates: ${src.readstates.keys}, reactions: ${src.reactions.keys}",
     );
     var currentMsgIds = <Int64>[];
     src.messages.forEach((id, msg) {
@@ -643,12 +638,12 @@ isGroupProfileOpen = false;
   Future<void> loadMessage(Int64 chatId, int pos, int count) async {
     var chat = entity.chats[chatId];
     if (chat == null) {
-      L.d("chat not exists: ${chatId}");
+      L.d("chat not exists: $chatId");
       return;
     }
 
-    if (pos > chat!.lastMessagePos) {
-      pos = chat!.lastMessagePos;
+    if (pos > chat.lastMessagePos) {
+      pos = chat.lastMessagePos;
     }
 
     var req = GetMessageByRangeRequest.create();
@@ -662,7 +657,7 @@ isGroupProfileOpen = false;
     );
     if (result.data != null) {
       var resp = GetMessageByRangeResponse.fromBuffer(result.data!);
-      L.d("get message from sdk success: ${resp}");
+      L.d("get message from sdk success: $resp");
       mergeEntity(resp.entity);
     } else {
       L.e("load message error");
@@ -681,7 +676,7 @@ isGroupProfileOpen = false;
     );
     if (result.data != null) {
       var resp = SendMessageResponse.fromBuffer(result.data!);
-      L.d("send message success: ${resp}");
+      L.d("send message success: $resp");
       if (resp.hasEntity()) {
         mergeEntity(resp.entity);
       }
@@ -701,7 +696,7 @@ isGroupProfileOpen = false;
     );
     if (result.data != null) {
       var resp = ForwardMessageResponse.fromBuffer(result.data!);
-      L.d("forward message success: ${resp}");
+      L.d("forward message success: $resp");
       mergeEntity(resp.entity);
     }
   }
@@ -737,7 +732,7 @@ isGroupProfileOpen = false;
     try {
       var ops = delta.toJson();
       for (var op in ops) {
-        if (op is Map && op['attributes'] is Map) {
+        if (op['attributes'] is Map) {
           var attrs = op['attributes'] as Map;
           if (attrs['mention'] == true && attrs['mentionId'] != null) {
             var id = Int64(int.tryParse(attrs['mentionId'].toString()) ?? 0);
@@ -748,7 +743,7 @@ isGroupProfileOpen = false;
         }
       }
     } catch (_) {}
-    L.d("send message, text: ${text}, type: $msgType, summary: $summary, atUserIds: $atUserIds");
+    L.d("send message, text: $text, type: $msgType, summary: $summary, atUserIds: $atUserIds");
     if (chatId == 0) {
       return;
     }
@@ -813,7 +808,7 @@ isGroupProfileOpen = false;
       return;
     }
     Future.delayed(Duration.zero, () async {
-      L.d("start load message, ${chatId}, ${pos}, ${count}");
+      L.d("start load message, $chatId, $pos, $count");
       await loadMessage(chatId, pos, count);
     });
   }
@@ -822,12 +817,12 @@ isGroupProfileOpen = false;
     var req = GetDeptRequest.create();
     req.id = id;
     if (id == 0) {
-      L.d("fallback to loginUser: ${loginUser}");
+      L.d("fallback to loginUser: $loginUser");
       req.id = loginUser.tenant.rootDepartmentId;
       req.tenantId = loginUser.tenant.id;
     }
 
-    L.d("get dept info, req: ${req}");
+    L.d("get dept info, req: $req");
 
     var result = await sdk.invokeAsync(
       Command.DEPT_GET_BY_ID,
@@ -835,7 +830,7 @@ isGroupProfileOpen = false;
     );
     if (result.data != null) {
       var resp = GetDeptResponse.fromBuffer(result.data!);
-      L.d("get dept info ok, resp: ${resp} ");
+      L.d("get dept info ok, resp: $resp ");
       return resp;
     } else {
       L.d("get dept info error");
@@ -864,7 +859,7 @@ isGroupProfileOpen = false;
     );
     if (result.data != null) {
       var resp = CreateChatResponse.fromBuffer(result.data!);
-      L.d("create chat success, ${resp}");
+      L.d("create chat success, $resp");
       if (resp.hasEntities()) {
         mergeEntity(resp.entities);
       }
@@ -1264,7 +1259,6 @@ isGroupProfileOpen = false;
   void _jumpToChatSearchResult(int index) {
     if (index < 0 || index >= chatSearchResults.length) return;
     final msg = chatSearchResults[index].message;
-    if (msg == null) return;
     final match = messagePosList.where((m) => m.id == msg.id).firstOrNull;
     if (match != null) {
       jumpToMessage(match.globalKey);
@@ -1610,9 +1604,5 @@ class MessageIndex {
   Int64 fromId = Int64(0);
   var globalKey = GlobalKey();
 
-  MessageIndex(Int64 id, Int64 fromId, int pos, Int64 createTime)
-    : id = id,
-      fromId = fromId,
-      pos = pos,
-      createTime = createTime;
+  MessageIndex(this.id, this.fromId, this.pos, this.createTime);
 }

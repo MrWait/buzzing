@@ -1,5 +1,4 @@
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/res/theme.dart';
 import 'package:flutter/material.dart';
 
 class MeetingJoinDialog extends StatefulWidget {

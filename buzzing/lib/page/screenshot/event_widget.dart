@@ -1,10 +1,9 @@
-import 'package:buzzing/utils/logger_util.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class EventWidget extends StatefulWidget {
-  const EventWidget({Key? key, required this.controller}) : super(key: key);
+  const EventWidget({super.key, required this.controller});
 
   final WindowController controller;
 
@@ -131,7 +130,7 @@ class _EventWidgetState extends State<EventWidget> {
 }
 
 class _MessageItemWidget extends StatelessWidget {
-  const _MessageItemWidget({Key? key, required this.item}) : super(key: key);
+  const _MessageItemWidget({super.key, required this.item});
 
   final MessageItem item;
 

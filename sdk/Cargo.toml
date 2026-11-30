@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
 "app-account",
+"app-ai",
 "app-calendar",
 "app-chat",
 "app-common",
@@ -37,6 +38,7 @@ once_cell = { version = "1", features = [ "parking_lot" ] }
 # percent-encoding = "2.3"
 reqwest = { version = "0.12.9", features = ["multipart", "json"] }
 serde = { version = "1", features = ["serde_derive"] }
+sha2 = "0.10"
 serde_json = { version = "1" }
 rand = "0.8.5"
 async-trait = "0.1"
@@ -56,6 +58,7 @@ rustls = { version = "0.23", features = ["ring"] }
 prost-build-config = { path = "../tool/prost-build-config" }
 
 app-account = { path = "./app-account" }
+app-ai = { path = "./app-ai" }
 app-calendar = { path = "./app-calendar" }
 app-chat = { path = "./app-chat" }
 app-common = { path = "./app-common" }

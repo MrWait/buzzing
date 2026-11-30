@@ -9,7 +9,7 @@ class OfficeService {
 
   String get _base => '${Config.apiUrl()}/api/office';
 
-  OfficeService({required String token}) : token = token {}
+  OfficeService({required this.token}) {}
 
   Map<String, String> get _headers => {
     'Authorization': 'Bearer $token',
@@ -120,7 +120,7 @@ class OfficeService {
   Future<List<Map<String, dynamic>>> listSpaces() async {
     final r = await _getList('$_base/spaces');
     final l = List<Map<String, dynamic>>.from(r);
-    L.d("listSpaces: ${l}");
+    L.d("listSpaces: $l");
     return l;
   }
 

@@ -10,14 +10,9 @@ import 'package:buzzing/page/screenshot/screenshot_view.dart';
 import 'package:buzzing/utils/config/config.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
-import 'package:buzzing/utils/env/config_wrapper.dart';
-import 'package:buzzing/utils/env/env_config.dart';
-import 'package:buzzing/page/screenshot/event_widget.dart';
+import 'package:flutter_driver/driver_extension.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
-import 'package:desktop_lifecycle/desktop_lifecycle.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +36,7 @@ Future<Null> main(List<String> args) async {
   if (args.firstOrNull == 'multi_window' && isDesktop) {
     WidgetsFlutterBinding.ensureInitialized();
     await windowManager.ensureInitialized();
-    L.d("statr new window: ${args}");
+    L.d("statr new window: $args");
     await windowManager.waitUntilReadyToShow();
 
     final argument =
@@ -78,6 +73,12 @@ Future<Null> main(List<String> args) async {
   }
   BindingBase.debugZoneErrorsAreFatal = true;
 
+  // Gated Flutter Driver entry for local agent-driven UI checks. Bake it in at
+  // compile time so release builds never expose the driver extension.
+  if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) {
+    enableFlutterDriverExtension();
+  }
+
   FlutterError.onError = (FlutterErrorDetails details) async {
     if (kDebugMode || kProfileMode) {
       FlutterError.dumpErrorToConsole(details);
@@ -105,7 +106,7 @@ Future<Null> main(List<String> args) async {
 void run() {}
 
 class MyApp extends StatelessWidget {
-  const MyApp({Key? key}) : super(key: key);
+  const MyApp({super.key});
 
   // This widget is the root of your application.
   @override
@@ -130,7 +131,7 @@ class MyApp extends StatelessWidget {
 }
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({Key? key, required this.title}) : super(key: key);
+  const MyHomePage({super.key, required this.title});
 
   // This widget is the home page of your application. It is stateful, meaning
   // that it has a State object (defined below) that contains fields that affect
@@ -248,6 +249,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
 /*
 import 'package:flutter/material.dart';
+import 'package:flutter_driver/driver_extension.dart';
 import 'package:buzzing/ffi/rust/ffi/flutter.dart';
 import 'package:buzzing/ffi/rust/frb_generated.dart';
 
@@ -300,10 +302,10 @@ void handleWindowMethodCall(MethodCall call, int windowId) async {
 
 class _ExampleSubWindow extends StatelessWidget {
   const _ExampleSubWindow({
-    Key? key,
+    super.key,
     required this.windowController,
     required this.args,
-  }) : super(key: key);
+  });
 
   final WindowController windowController;
   final Map? args;

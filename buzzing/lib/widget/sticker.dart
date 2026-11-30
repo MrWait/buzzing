@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 class StickerWidget extends StatelessWidget {
   late IconData icon;
   late String name = "Name";
-  StickerWidget({required icon, required name})
+  StickerWidget({super.key, required icon, required name})
       : icon = icon,
         name = name;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
+    return SizedBox(
         height: 60,
         width: 40,
         child: Column(

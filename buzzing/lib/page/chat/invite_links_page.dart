@@ -1,5 +1,3 @@
-import 'package:buzzing/controller/im.dart';
-import 'package:buzzing/models/idl/entity.pbenum.dart';
 import 'package:buzzing/provider/im_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +35,7 @@ class _InviteLinksPageState extends ConsumerState<InviteLinksPage> {
       if (resp != null) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('已加入群聊: ${resp.chat?.name ?? ''}')),
+            SnackBar(content: Text('已加入群聊: ${resp.chat.name ?? ''}')),
           );
           _codeCtrl.clear();
         }

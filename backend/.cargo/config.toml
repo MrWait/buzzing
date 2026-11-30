@@ -3,3 +3,11 @@ loco = "run -p app --"
 loco-tool = "run -p base --bin tool --"
 playground = "run -p core --example playground"
 deploy = "run --release -p app --"
+
+# 仓库内 vendored protoc（见 tool/protoc/protoc.sh help）
+# prost-build 通过 PROTOC 定位 protoc，避免依赖本机 brew/apt 的 protobuf 版本。
+# 首次 clone 后执行一次：just protoc_ensure
+# relative = true：相对本文件父目录（backend/）解析
+# force = false  ：已有 PROTOC 环境变量时优先使用它
+[env]
+PROTOC = { value = "../tool/protoc/bin/protoc", relative = true, force = false }

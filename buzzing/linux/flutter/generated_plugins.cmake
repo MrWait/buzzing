@@ -7,7 +7,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   desktop_multi_window
   file_selector_linux
   flutter_webrtc
-  open_file_linux
   screen_capturer_linux
   screen_retriever_linux
   url_launcher_linux

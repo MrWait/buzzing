@@ -24,7 +24,7 @@ class VcWindow extends StatefulWidget {
   final Map? args;
   final String id;
 
-  const VcWindow({
+  const VcWindow({super.key,
     required this.windowController,
     required this.args,
     required this.id,
@@ -695,7 +695,7 @@ class _PreviewArea extends StatelessWidget {
                       Icon(Icons.videocam_off, size: 48, color: cs.onSurfaceVariant),
                       const SizedBox(height: 8),
                       Text(
-                        t.cameraDevice + ' ' + t.cancel,
+                        '${t.cameraDevice} ${t.cancel}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -887,7 +887,7 @@ class _JoinButton extends StatelessWidget {
           final ok = await logic.confirmJoin();
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(t.joinMeeting + ' ' + t.cancel)),
+              SnackBar(content: Text('${t.joinMeeting} ${t.cancel}')),
             );
           }
         },

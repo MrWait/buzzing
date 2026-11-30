@@ -9,6 +9,8 @@ import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart'
     show CalendarCarousel;
 
 class CalendarNavigator extends ConsumerWidget {
+  const CalendarNavigator({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -18,7 +20,7 @@ class CalendarNavigator extends ConsumerWidget {
     return Container(
       height: 280,
       width: 260,
-      color: cs.surfaceVariant,
+      color: cs.surfaceContainerHighest,
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.only(left: 8, top: 6),
@@ -42,19 +44,17 @@ class CalendarNavigator extends ConsumerWidget {
           ],
         ),
         Expanded(
-            child: Container(
-          child: CalendarCarousel<Event>(
-            todayBorderColor: bt.success,
-            onDayPressed: (date, events) => ctl.goToDate(date),
-            daysHaveCircularBorder: true,
-            showOnlyCurrentMonthDate: false,
-            weekendTextStyle: TextStyle(color: Colors.red),
-            thisMonthDayBorderColor: cs.onSurfaceVariant,
-            weekFormat: false,
-            showHeader: false,
-            selectedDateTime: ctl.currentDate,
-          ),
-        )),
+            child: CalendarCarousel<Event>(
+              todayBorderColor: bt.success,
+              onDayPressed: (date, events) => ctl.goToDate(date),
+              daysHaveCircularBorder: true,
+              showOnlyCurrentMonthDate: false,
+              weekendTextStyle: TextStyle(color: Colors.red),
+              thisMonthDayBorderColor: cs.onSurfaceVariant,
+              weekFormat: false,
+              showHeader: false,
+              selectedDateTime: ctl.currentDate,
+            )),
       ]),
     );
   }

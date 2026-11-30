@@ -1,0 +1,419 @@
+syntax = "proto3";
+
+// Local FFI protocol between Flutter and the Rust SDK. This is intentionally
+// separate from proto/command.proto (server commands). When the server-side AI
+// module lands in M4, cross-end commands can map to command.proto 1900-1999.
+package ai.local;
+
+enum AiLocalCmd {
+  AI_LOCAL_CMD_UNSPECIFIED = 0;
+
+  AI_LOCAL_RUNTIME_STATUS = 100;
+  AI_LOCAL_RUNTIME_RESTART = 101;
+  AI_LOCAL_RUNTIME_DIAGNOSE = 102;
+
+  AI_LOCAL_SESSION_CREATE = 110;
+  AI_LOCAL_SESSION_LIST = 111;
+  AI_LOCAL_SESSION_LOAD = 112;
+  AI_LOCAL_SESSION_DELETE = 113;
+  AI_LOCAL_SESSION_FORK = 114;
+  AI_LOCAL_SESSION_RENAME = 115;
+  AI_LOCAL_SESSION_PIN = 116;
+
+  AI_LOCAL_PROMPT_SEND = 120;
+  AI_LOCAL_PROMPT_CANCEL = 121;
+
+  AI_LOCAL_PERMISSION_REPLY = 130;
+  AI_LOCAL_QUESTION_REPLY = 131;
+
+  AI_LOCAL_CONFIG_GET = 140;
+  AI_LOCAL_CONFIG_SET = 141;
+  AI_LOCAL_PERMISSION_GET = 142;
+  AI_LOCAL_PERMISSION_SET = 143;
+
+  AI_LOCAL_WORKSPACE_OPEN = 150;
+  AI_LOCAL_WORKSPACE_LIST = 151;
+  AI_LOCAL_WORKSPACE_RECENT = 152;
+  AI_LOCAL_WORKSPACE_GROUPS = 153;
+  AI_LOCAL_WORKSPACE_PIN = 154;
+  AI_LOCAL_WORKSPACE_RENAME = 155;
+  AI_LOCAL_WORKSPACE_REMOVE = 156;
+  AI_LOCAL_WORKSPACE_REVEAL = 157;
+
+  AI_LOCAL_MODEL_LIST = 160;
+  AI_LOCAL_PROVIDER_TEST = 161;
+  AI_LOCAL_PROVIDER_LIST = 162;
+  AI_LOCAL_PROVIDER_SET = 163;
+  AI_LOCAL_PROVIDER_DELETE = 164;
+
+  AI_LOCAL_SKILL_LIST = 170;
+  AI_LOCAL_SKILL_ADD = 171;
+  AI_LOCAL_SKILL_REMOVE = 172;
+  AI_LOCAL_SKILL_ENABLE = 173;
+
+  AI_LOCAL_ATTACHMENT_ADD = 180;
+  AI_LOCAL_ATTACHMENT_REMOVE = 181;
+
+  AI_LOCAL_HISTORY_SEARCH = 190;
+  AI_LOCAL_SESSION_EXPORT = 191;
+  AI_LOCAL_REVERT_FILE = 192;
+  AI_LOCAL_FS_LIST = 193;
+  AI_LOCAL_FS_SEARCH = 194;
+  AI_LOCAL_FS_GREP = 195;
+  AI_LOCAL_FS_TREE = 196;
+}
+
+message AiLocalRequest {
+  AiLocalCmd cmd = 1;
+  bytes payload = 2;
+}
+
+message AiLocalResponse {
+  int32 code = 1;
+  string message = 2;
+  bytes payload = 3;
+}
+
+message RuntimeStatus {
+  string state = 1;       // not_started | starting | ready | unavailable | crashed
+  string version = 2;
+  string bin = 3;
+  string error = 4;
+}
+
+message SessionSummary {
+  string id = 1;
+  int64 workspace_id = 2;
+  string title = 3;
+  string status = 4;
+  string model = 5;
+  string mode = 6;
+  bool pinned = 7;
+  int64 updated_at = 8;
+}
+
+message SessionList {
+  repeated SessionSummary sessions = 1;
+}
+
+message SessionCreateRequest {
+  string workspace_path = 1;
+  string model = 2;
+  string mode = 3;
+}
+
+message SessionListRequest {
+  string workspace_path = 1;
+}
+
+message SessionLoadRequest {
+  string session_id = 1;
+  string workspace_path = 2;
+}
+
+message SessionForkRequest {
+  string session_id = 1;
+  string workspace_path = 2;
+}
+
+message SessionRef {
+  string session_id = 1;
+}
+
+message SessionRenameRequest {
+  string session_id = 1;
+  string title = 2;
+}
+
+message SessionPinRequest {
+  string session_id = 1;
+  bool pinned = 2;
+}
+
+message PromptRequest {
+  string session_id = 1;
+  string text = 2;
+  repeated AttachmentRef attachments = 3;
+}
+
+message PromptResult {
+  string stop_reason = 1;
+  Usage usage = 2;
+  string text = 3;
+}
+
+message Usage {
+  int64 input_tokens = 1;
+  int64 output_tokens = 2;
+  int64 total_tokens = 3;
+  string cost_amount = 4;
+  string cost_currency = 5;
+}
+
+message AttachmentRef {
+  string path = 1;
+  string mime = 2;
+  int64 size_bytes = 3;
+  string sha256 = 4;
+}
+
+message AttachmentAddRequest {
+  string path = 1;
+}
+
+message AttachmentRemoveRequest {
+  string path = 1;
+}
+
+message PermissionReply {
+  string request_id = 1;
+  string session_id = 2;
+  string option_id = 3;    // once | always | reject, or the ACP optionId
+  string reason = 4;
+}
+
+message QuestionReply {
+  string request_id = 1;
+  string session_id = 2;
+  string action = 3;       // accept | decline | cancel
+  string content_json = 4;
+}
+
+message ConfigGet {
+  string session_id = 1;
+}
+
+message ConfigSet {
+  string session_id = 1;
+  string config_id = 2;
+  string value = 3;
+}
+
+message PermissionPolicy {
+  string edit = 1;
+  string shell = 2;
+  string external_directory = 3;
+  string read_env = 4;
+}
+
+message ConfigResult {
+  string model = 1;
+  string mode = 2;
+  string config_json = 3;
+}
+
+message DiagnoseResult {
+  string json = 1;
+}
+
+message Workspace {
+  string path = 1;
+  string name = 2;
+  int64 last_opened_at = 3;
+  int64 id = 4;
+  bool pinned = 5;
+  bool hidden = 6;
+  string kind = 7;
+}
+
+message WorkspaceList {
+  repeated Workspace workspaces = 1;
+}
+
+message WorkspaceGroup {
+  Workspace workspace = 1;
+  repeated SessionSummary sessions = 2;
+}
+
+message WorkspaceGroupList {
+  repeated WorkspaceGroup groups = 1;
+}
+
+message WorkspacePinRequest {
+  string path = 1;
+  bool pinned = 2;
+}
+
+message WorkspaceRenameRequest {
+  string path = 1;
+  string name = 2;
+}
+
+message WorkspaceRef {
+  string path = 1;
+}
+
+message ModelInfo {
+  string id = 1;
+  string provider = 2;
+  string name = 3;
+  repeated string capabilities = 4;
+}
+
+message ModelList {
+  repeated ModelInfo models = 1;
+}
+
+message ProviderInfo {
+  string id = 1;
+  string name = 2;
+  string base_url = 3;
+  bool has_key = 4;
+  repeated string models = 5;
+  string npm = 6;
+}
+
+message ProviderList {
+  repeated ProviderInfo providers = 1;
+}
+
+/// Write-only key: the secret is stored in the OS keychain and never returned.
+message ProviderSetRequest {
+  string id = 1;
+  string name = 2;
+  string base_url = 3;
+  string api_key = 4;
+  repeated string models = 5;
+}
+
+message ProviderRef {
+  string id = 1;
+}
+
+message ProviderTestResult {
+  bool ok = 1;
+  int32 status = 2;
+  string message = 3;
+}
+
+message SkillInfo {
+  string id = 1;
+  string name = 2;
+  string version = 3;
+  string description = 4;
+  bool enabled = 5;
+  string content = 6;
+}
+
+message SkillList {
+  repeated SkillInfo skills = 1;
+}
+
+message SkillListRequest {
+  string workspace_path = 1;
+  /// "global" installs under the AI home; anything else is workspace-local.
+  string scope = 2;
+}
+
+message SkillRef {
+  string workspace_path = 1;
+  string id = 2;
+  string scope = 3;
+}
+
+message SkillAddRequest {
+  string workspace_path = 1;
+  string id = 2;
+  string name = 3;
+  string description = 4;
+  string content = 5;
+  string scope = 6;
+}
+
+message SkillSetEnabled {
+  string workspace_path = 1;
+  string id = 2;
+  bool enabled = 3;
+  string scope = 4;
+}
+
+message HistorySearchRequest {
+  string query = 1;
+  int32 limit = 2;
+}
+
+message HistorySearchResult {
+  repeated SessionSummary sessions = 1;
+}
+
+message FsListRequest {
+  string workspace_path = 1;
+  string relative_path = 2;
+}
+
+message FsEntry {
+  string name = 1;
+  string path = 2;
+  bool is_dir = 3;
+  int64 size_bytes = 4;
+}
+
+message FsList {
+  repeated FsEntry entries = 1;
+  string relative_path = 2;
+}
+
+message FsSearchRequest {
+  string workspace_path = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message FsSearchResult {
+  repeated FsEntry entries = 1;
+  bool truncated = 2;
+}
+
+message FsGrepRequest {
+  string workspace_path = 1;
+  string query = 2;
+  int32 limit = 3;
+  bool case_sensitive = 4;
+}
+
+message FsGrepMatch {
+  string path = 1;
+  int32 line = 2;
+  string preview = 3;
+}
+
+message FsGrepResult {
+  repeated FsGrepMatch matches = 1;
+  bool truncated = 2;
+}
+
+message FsTreeRequest {
+  string workspace_path = 1;
+  int32 max_depth = 2;
+  int32 max_entries = 3;
+}
+
+message FsTreeEntry {
+  string path = 1;
+  bool is_dir = 2;
+  int32 depth = 3;
+}
+
+message FsTreeResult {
+  repeated FsTreeEntry entries = 1;
+  bool truncated = 2;
+}
+
+message RevertFileRequest {
+  string workspace_path = 1;
+  string path = 2;
+  /// Previous file text from the tool diff. Empty means the file was created.
+  string old_text = 3;
+}
+
+message SessionExportRequest {
+  string session_id = 1;
+  string format = 2;       // markdown | json
+  string workspace_path = 3;
+}
+
+message AiLocalEvent {
+  string event_type = 1;   // runtime_status | session_update | permission_request | ...
+  string session_id = 2;
+  string payload_json = 3;
+}

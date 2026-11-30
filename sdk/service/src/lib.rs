@@ -1,4 +1,5 @@
 pub mod account;
+pub mod ai;
 pub mod calendar;
 pub mod chat;
 pub mod common;
@@ -23,6 +24,7 @@ use std::{
 use tracing::debug;
 
 pub use account::BizAccount;
+pub use ai::BizAi;
 pub use calendar::BizCalendar;
 pub use chat::BizChat;
 pub use common::BizCommon;
@@ -67,6 +69,7 @@ pub struct BizHub {
     pub app_calendar: Arc<Box<dyn AppTrait>>,
     pub app_meeting: Arc<Box<dyn AppTrait>>,
     pub app_office: Arc<Box<dyn AppTrait>>,
+    pub app_ai: Arc<Box<dyn AppTrait>>,
 
     pub ffi_handlers: DashMap<i32, Arc<Box<dyn AppTrait>>>,
     pub net_handlers: DashMap<i32, Arc<Box<dyn AppTrait>>>,
@@ -80,6 +83,7 @@ pub struct BizHub {
     pub meeting: Arc<Box<dyn BizMeeting>>,
     pub todo: Arc<Box<dyn BizTodo>>,
     pub office: Arc<Box<dyn BizOffice>>,
+    pub ai: Arc<Box<dyn BizAi>>,
 }
 
 impl BizHub {
@@ -114,6 +118,7 @@ impl BizHub {
         services.push(self.app_calendar.clone());
         services.push(self.app_meeting.clone());
         services.push(self.app_office.clone());
+        services.push(self.app_ai.clone());
         services
     }
 

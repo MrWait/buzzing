@@ -267,7 +267,7 @@ class GroupShareViewState extends ConsumerState<GroupShareView> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+            border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
           ),
           child: Text(
             multi ? '已选 ${widget.selectedChatIds.length} 个会话' : '点击会话，发送群名片',
@@ -377,7 +377,7 @@ class GroupShareViewState extends ConsumerState<GroupShareView> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+            border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
           ),
           child: TextField(
             controller: _keywordCtrl,
@@ -388,7 +388,7 @@ class GroupShareViewState extends ConsumerState<GroupShareView> {
               prefixIcon:
                   Icon(Icons.search, color: cs.onSurfaceVariant, size: 20),
               filled: true,
-              fillColor: cs.surfaceVariant,
+              fillColor: cs.surfaceContainerHighest,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
                 borderSide: BorderSide.none,
@@ -472,7 +472,7 @@ class GroupShareViewState extends ConsumerState<GroupShareView> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: cs.surfaceVariant)),
+            border: Border(bottom: BorderSide(color: cs.surfaceContainerHighest)),
           ),
           child: Text(
             '已选择',

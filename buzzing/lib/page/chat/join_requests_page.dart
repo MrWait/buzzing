@@ -67,7 +67,7 @@ class JoinRequestsViewState extends ConsumerState<JoinRequestsView> {
     }
     return ListView.separated(
       itemCount: _requests.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (ctx, i) {
         final req = _requests[i];
         final im = ref.read(imProvider);

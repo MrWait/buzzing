@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'config/config.dart';
 
 class CommonUtils {
   CommonUtils._();
@@ -26,7 +25,7 @@ class CommonUtils {
 
   static String? generateMD5(String? data) {
     if (null == data) return null;
-    var content = new Utf8Encoder().convert(data);
+    var content = Utf8Encoder().convert(data);
     var digest = md5.convert(content);
     return digest.toString();
   }

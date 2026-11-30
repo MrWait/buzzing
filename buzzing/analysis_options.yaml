@@ -7,6 +7,19 @@
 
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+    # cargokit 有独立的 pubspec，是构建期工具而非业务代码，根目录扫描会误报
+    - rust_builder/cargokit/**
+    # sdk_test 是独立包（自己的 pubspec），不应被根包分析
+    - sdk_test/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

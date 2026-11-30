@@ -43,7 +43,7 @@ class DataPersistence {
   }
 
   static String unionKey(String union) {
-    return "UNION_SERVER_" + normalizeServer(union);
+    return "UNION_SERVER_${normalizeServer(union)}";
   }
 
   static List<String> getUnionServerList() {
@@ -89,9 +89,9 @@ class DataPersistence {
     LoginAccount? account = null;
     if (m != null) {
       try {
-        account = LoginAccount.fromJson(m!);
+        account = LoginAccount.fromJson(m);
       } catch (e) {
-        L.d("get account error: ${e}");
+        L.d("get account error: $e");
         return null;
       }
     }

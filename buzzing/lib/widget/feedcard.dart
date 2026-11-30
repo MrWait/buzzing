@@ -15,7 +15,7 @@ class ConversationItem extends StatelessWidget {
   final void Function(TapDownDetails)? onSecondaryTapDown;
   final void Function(LongPressStartDetails)? onLongPressStart;
 
-  const ConversationItem({
+  const ConversationItem({super.key,
     required this.model,
     required this.selected,
     required this.im,

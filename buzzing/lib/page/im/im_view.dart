@@ -125,7 +125,7 @@ class _ImDesktop extends StatelessWidget {
         NaviBar(),
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.start, children: [
-            Container(child: HeaderBarWindows()),
+            HeaderBarWindows(),
             Expanded(
               child: Row(
                 children: [

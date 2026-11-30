@@ -1,0 +1,24 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Local Dart/Flutter MCP server. Use launch_app with an explicit root and
+  // pass --dart-define=ENABLE_FLUTTER_DRIVER=true for UI-driving tools.
+  "mcp": {
+    "servers": {
+      "dart": {
+        "type": "local",
+        "command": [
+          "dart",
+          "mcp-server",
+          "--enable",
+          "cli",
+          "--enable",
+          "flutter_app_lifecycle"
+        ],
+        "timeout": {
+          "startup": 60000,
+          "execution": 600000
+        }
+      }
+    }
+  }
+}

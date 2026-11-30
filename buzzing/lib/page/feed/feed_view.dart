@@ -36,7 +36,7 @@ class FeedPage extends ConsumerWidget {
 
   void _onTapFeed(BuildContext context, WidgetRef ref, Int64 feedId) {
     if (isMobile) {
-      context.push('/im/chat/${feedId}');
+      context.push('/im/chat/$feedId');
     } else {
       ref.read(imProvider).enterChat(feedId);
     }
@@ -50,7 +50,7 @@ class FeedPage extends ConsumerWidget {
 
     return Container(
       width: isDesktop ? 300 : null,
-      color: cs.surfaceVariant,
+      color: cs.surfaceContainerHighest,
       child: Column(
         children: [
           if (isDesktop)

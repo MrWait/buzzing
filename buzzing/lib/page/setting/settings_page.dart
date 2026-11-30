@@ -1,3 +1,4 @@
+import 'package:buzzing/page/ai/ai_settings_page.dart';
 import 'package:buzzing/provider/app_state_provider.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:buzzing/widget/navigate_bar.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
@@ -71,6 +74,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             const SizedBox(height: 24),
             ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('AI 设置'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/ai/settings'),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
               leading: const Icon(Icons.apps),
               title: const Text('开发者控制台'),
               trailing: const Icon(Icons.chevron_right),
@@ -119,13 +129,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               selected: _selectedCategory == 0,
                               onTap: () => _scrollToCategory(0),
                             ),
+                            _CategoryItem(
+                              icon: Icons.auto_awesome_outlined,
+                              label: 'AI',
+                              selected: _selectedCategory == 1,
+                              onTap: () =>
+                                  setState(() => _selectedCategory = 1),
+                            ),
                             const SizedBox(height: 8),
                             Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              child: Text('开发', style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).colorScheme.outline,
-                              )),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                '开发',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                              ),
                             ),
                             _CategoryItem(
                               icon: Icons.apps,
@@ -138,41 +161,45 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       VerticalDivider(width: 1, color: cs.outlineVariant),
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSection(
-                                key: _generalKey,
-                                title: '通用',
-                                children: [
-                                  _buildOptionGroup(
-                                    label: '主题',
-                                    options: const [
-                                      _Option('跟随系统', 0),
-                                      _Option('浅色', 1),
-                                      _Option('深色', 2),
-                                    ],
-                                    selectedValue: state.theme,
-                                    onSelected: (v) => notifier.changeTheme(v),
-                                  ),
-                                  const SizedBox(height: 32),
-                                  _buildOptionGroup(
-                                    label: '语言',
-                                    options: const [
-                                      _Option('跟随系统', 0),
-                                      _Option('中文', 1),
-                                      _Option('English', 2),
-                                    ],
-                                    selectedValue: state.languageIndex,
-                                    onSelected: (v) => notifier.changeLanguage(v),
-                                  ),
-                                ],
+                        child: _selectedCategory == 1
+                            ? const AiSettingsContent()
+                            : SingleChildScrollView(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildSection(
+                                      key: _generalKey,
+                                      title: '通用',
+                                      children: [
+                                        _buildOptionGroup(
+                                          label: '主题',
+                                          options: const [
+                                            _Option('跟随系统', 0),
+                                            _Option('浅色', 1),
+                                            _Option('深色', 2),
+                                          ],
+                                          selectedValue: state.theme,
+                                          onSelected: (v) =>
+                                              notifier.changeTheme(v),
+                                        ),
+                                        const SizedBox(height: 32),
+                                        _buildOptionGroup(
+                                          label: '语言',
+                                          options: const [
+                                            _Option('跟随系统', 0),
+                                            _Option('中文', 1),
+                                            _Option('English', 2),
+                                          ],
+                                          selectedValue: state.languageIndex,
+                                          onSelected: (v) =>
+                                              notifier.changeLanguage(v),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
                     ],
                   ),

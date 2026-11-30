@@ -3,6 +3,9 @@ use std::collections::{HashMap, HashSet};
 shadow_rs::shadow!(build);
 
 pub mod idl {
+    pub mod ai_local {
+        include!("idl/ai.local.rs");
+    }
     pub mod chat {
         include!("idl/chat.rs");
     }

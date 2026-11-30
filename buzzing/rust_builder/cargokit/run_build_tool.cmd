@@ -5,6 +5,15 @@ setlocal ENABLEDELAYEDEXPANSION
 
 SET BASEDIR=%~dp0
 
+REM ---- buzzing 本地改动：注入 vendored protoc -------------------------------
+REM prost-build 通过 PROTOC 环境变量定位 protoc。详见 tool/protoc/protoc.sh help
+if exist "%BASEDIR%..\..\..\tool\protoc\bin\protoc.exe" (
+    for %%i in ("%BASEDIR%..\..\..\tool\protoc\bin") do set "_PROTOC_BIN=%%~fi"
+    for %%i in ("%BASEDIR%..\..\..\tool\protoc\bin\protoc.exe") do set "PROTOC=%%~fi"
+    set "PATH=%_PROTOC_BIN%;%PATH%"
+)
+REM -------------------------------------------------------------------------
+
 if not exist "%CARGOKIT_TOOL_TEMP_DIR%" (
     mkdir "%CARGOKIT_TOOL_TEMP_DIR%"
 )

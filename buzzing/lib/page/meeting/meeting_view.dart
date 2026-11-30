@@ -24,6 +24,8 @@ import 'meeting_home_logic.dart';
 import 'meeting_logic.dart';
 
 class MeetingPage extends ConsumerWidget {
+  const MeetingPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isMobile) {
@@ -86,7 +88,7 @@ class _MeetingDesktop extends ConsumerWidget {
                           ),
                           Expanded(
                             child: Container(
-                              color: cs.surfaceVariant,
+                              color: cs.surfaceContainerHighest,
                               child: ctl.inCalling
                                   ? _buildVideoView(context, ctl, homeCtl)
                                   : _MeetingHomeContent(homeCtl: homeCtl, onOpenVc: openVc),
@@ -439,7 +441,7 @@ class _MeetingSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 260,
-      color: cs.surfaceVariant,
+      color: cs.surfaceContainerHighest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

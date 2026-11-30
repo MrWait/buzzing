@@ -1,4 +1,3 @@
-import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/models/idl/meeting.pb.dart';
 import 'package:buzzing/utils/logger_util.dart';
 import 'package:flutter/material.dart';

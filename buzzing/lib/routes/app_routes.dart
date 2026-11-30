@@ -26,6 +26,10 @@ abstract class AppRoute {
   static const PERSONAL = "/personal";
   static const DEVICES = "/devices";
   static const VC = "/vc";
+  static const AI = "/ai";
+  static const AI_CHAT = "/ai/chat";
+  static const AI_SETTINGS = "/ai/settings";
+  static const AI_SKILLS = "/ai/skills";
   static const WEBVIEW = "/webview";
   static const CONTACT_PICKER = "/contact_picker";
 }

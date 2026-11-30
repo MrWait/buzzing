@@ -166,7 +166,7 @@ class CalendarLogic extends ChangeNotifier {
       L.d("get calendar list: ${resp.calendars}");
       updateCalendarList();
     } else {
-      L.d("get calendar list error: ${result}");
+      L.d("get calendar list error: $result");
     }
   }
 

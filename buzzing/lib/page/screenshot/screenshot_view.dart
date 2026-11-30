@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:convert';
 
 import 'package:buzzing/utils/logger_util.dart';
 import 'package:flutter/material.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:image/image.dart' as img;
 
 class ScreenshotOverlay extends StatefulWidget {
@@ -158,7 +156,7 @@ class _ScreenshotOverlayState extends State<ScreenshotOverlay> {
               child: Image.memory(
                 imageData,
                 fit: BoxFit.contain,
-                color: Colors.white.withOpacity(0.3),
+                color: Colors.white.withValues(alpha: 0.3),
                 colorBlendMode: BlendMode.dstATop,
               ),
             ),

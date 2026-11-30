@@ -1,9 +1,6 @@
-import 'dart:io';
-import 'dart:convert';
 
 import 'package:buzzing/models/model.dart';
 import 'package:dio/dio.dart';
-import 'package:buzzing/utils/config/config.dart';
 import 'package:buzzing/utils/config/urls.dart';
 import 'package:buzzing/utils/net/http_util.dart';
 import 'package:buzzing/models/login_certificate.dart';
@@ -19,11 +16,11 @@ class Apis {
         "phone": mobile,
         "password": password,
       });
-      L.d("login result: ${data}, type: ${data.runtimeType}");
+      L.d("login result: $data, type: ${data.runtimeType}");
       var loginData = LoginAccount.fromAccount(data);
-      L.d("login ok: ${loginData}");
+      L.d("login ok: $loginData");
       if (loginData.account?.users.length == 0) {
-        return Future.error(DioErrorType.unknown);
+        return Future.error(DioExceptionType.unknown);
       }
       //setApiToken(Config.imApiUrl(), loginData.accessToken);
       //var loginUserData = LoginUserCertificate.fromJson(data!);
@@ -42,7 +39,7 @@ class Apis {
       var s = data.toString().replaceAll(RegExp("\n"), "");
       return UnionConfig.fromString(s);
     } catch (e) {
-      L.w("sync config error: ${e}");
+      L.w("sync config error: $e");
       return null;
     }
   }

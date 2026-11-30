@@ -35,6 +35,8 @@ import "events_months_view.dart";
 import "calendar_navigator.dart";
 
 class CalendarPage extends ConsumerWidget {
+  const CalendarPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isMobile) {
@@ -112,7 +114,7 @@ class _CalendarDesktop extends ConsumerWidget {
         Expanded(
             child:
                 Column(mainAxisAlignment: MainAxisAlignment.start, children: [
-          Container(child: HeaderBarWindows()),
+          HeaderBarWindows(),
           Expanded(
               child: Row(
             mainAxisAlignment: MainAxisAlignment.start,
@@ -628,7 +630,7 @@ class _ViewSwitcherButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? cs.primaryContainer.withOpacity(0.3) : Colors.transparent,
+          color: selected ? cs.primaryContainer.withValues(alpha: 0.3) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -646,6 +648,8 @@ class _ViewSwitcherButton extends StatelessWidget {
 
 /// Left sidebar (desktop only)
 class CalendarDeck extends ConsumerWidget {
+  const CalendarDeck({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -653,7 +657,7 @@ class CalendarDeck extends ConsumerWidget {
     return ListenableBuilder(
       listenable: ctl,
       builder: (context, _) {
-        return Container(
+        return SizedBox(
             width: 260,
             child: Column(children: [
               CalendarNavigator(),
@@ -732,6 +736,8 @@ class CalendarDeck extends ConsumerWidget {
 
 /// Calendar list with "我管理的" and "我订阅的" sections
 class CalendarList extends ConsumerWidget {
+  const CalendarList({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -824,21 +830,19 @@ class _CalendarRow extends StatelessWidget {
     } else {
       calColor = cal.color != 0 ? Color(cal.color) : cs.primary;
     }
-    return Container(
-      child: Row(
-        children: [
-          Checkbox(
-            value: cal.enable,
-            activeColor: calColor,
-            checkColor: Colors.white,
-            onChanged: (val) async {
-              await ctl.toggleCalendarEnable(cal);
-            },
-          ),
-          SizedBox(width: 8),
-          Expanded(child: Text(cal.name, overflow: TextOverflow.ellipsis)),
-        ],
-      ),
+    return Row(
+      children: [
+        Checkbox(
+          value: cal.enable,
+          activeColor: calColor,
+          checkColor: Colors.white,
+          onChanged: (val) async {
+            await ctl.toggleCalendarEnable(cal);
+          },
+        ),
+        SizedBox(width: 8),
+        Expanded(child: Text(cal.name, overflow: TextOverflow.ellipsis)),
+      ],
     );
   }
 }
@@ -853,74 +857,72 @@ class _SubscribedCalendarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color calColor = cal.color != 0 ? Color(cal.color) : cs.primary;
-    return Container(
-      child: Row(
-        children: [
-          Checkbox(
-            value: cal.enable,
-            activeColor: calColor,
-            checkColor: Colors.white,
-            onChanged: (val) async {
-              await ctl.toggleCalendarEnable(cal);
-            },
-          ),
-          SizedBox(width: 8),
-          Expanded(child: Text(cal.name, overflow: TextOverflow.ellipsis)),
-          IconButton(
-            icon: const Icon(Icons.close, size: 16),
-            onPressed: () => ctl.subscribeCalendar(cal.id, false),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            tooltip: t.subscribe,
-          ),
-          PopupMenuButton<int>(
-            icon: const Icon(Icons.more_horiz, size: 18),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onSelected: (int action) async {
-              switch (action) {
-                case 0:
-                  await ctl.toggleCalendarEnable(cal);
-                  break;
-                case 1:
-                  showDialog<bool>(
-                      context: context,
-                      builder: (context2) => ColorPickerDialog(
-                            currentColor: cal.color,
-                            onSelected: (newColor) async {
-                              await ctl.changeCalendarColor(cal.id, newColor);
-                            },
-                          ));
-                  break;
-                case 2:
-                  showDialog<bool>(
-                      context: context,
-                      builder: (context2) => CalendarCreator(
-                            editCalendar: cal,
-                          ));
-                  break;
-                case 3:
-                  await ctl.deleteCalendar(cal.id);
-                  break;
-                case 4:
-                  var req = CalendarUpdateRequest.create();
-                  req.calendar = cal;
-                  req.calendar.public = !cal.public;
-                  await ctl.sdk.invokeAsync(Command.CALENDAR_UPDATE, req.writeToBuffer());
-                  await ctl.refreshCalendarList();
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(value: 0, child: Text(cal.enable ? t.disable : t.enable)),
-              PopupMenuItem(value: 1, child: Text(t.changeColor)),
-              PopupMenuItem(value: 2, child: Text(t.edit)),
-              PopupMenuItem(value: 3, child: Text(t.delete)),
-              PopupMenuItem(value: 4, child: Text(t.togglePublic)),
-            ],
-          ),
-        ],
-      ),
+    return Row(
+      children: [
+        Checkbox(
+          value: cal.enable,
+          activeColor: calColor,
+          checkColor: Colors.white,
+          onChanged: (val) async {
+            await ctl.toggleCalendarEnable(cal);
+          },
+        ),
+        SizedBox(width: 8),
+        Expanded(child: Text(cal.name, overflow: TextOverflow.ellipsis)),
+        IconButton(
+          icon: const Icon(Icons.close, size: 16),
+          onPressed: () => ctl.subscribeCalendar(cal.id, false),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          tooltip: t.subscribe,
+        ),
+        PopupMenuButton<int>(
+          icon: const Icon(Icons.more_horiz, size: 18),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onSelected: (int action) async {
+            switch (action) {
+              case 0:
+                await ctl.toggleCalendarEnable(cal);
+                break;
+              case 1:
+                showDialog<bool>(
+                    context: context,
+                    builder: (context2) => ColorPickerDialog(
+                          currentColor: cal.color,
+                          onSelected: (newColor) async {
+                            await ctl.changeCalendarColor(cal.id, newColor);
+                          },
+                        ));
+                break;
+              case 2:
+                showDialog<bool>(
+                    context: context,
+                    builder: (context2) => CalendarCreator(
+                          editCalendar: cal,
+                        ));
+                break;
+              case 3:
+                await ctl.deleteCalendar(cal.id);
+                break;
+              case 4:
+                var req = CalendarUpdateRequest.create();
+                req.calendar = cal;
+                req.calendar.public = !cal.public;
+                await ctl.sdk.invokeAsync(Command.CALENDAR_UPDATE, req.writeToBuffer());
+                await ctl.refreshCalendarList();
+                break;
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(value: 0, child: Text(cal.enable ? t.disable : t.enable)),
+            PopupMenuItem(value: 1, child: Text(t.changeColor)),
+            PopupMenuItem(value: 2, child: Text(t.edit)),
+            PopupMenuItem(value: 3, child: Text(t.delete)),
+            PopupMenuItem(value: 4, child: Text(t.togglePublic)),
+          ],
+        ),
+      ],
     );
   }
 }

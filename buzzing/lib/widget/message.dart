@@ -6,7 +6,6 @@ import 'package:buzzing/utils/platform.dart';
 import 'package:buzzing/i18n/strings.g.dart';
 import 'package:buzzing/utils/common_utils.dart';
 import 'package:buzzing/models/idl/entity.pb.dart';
-import 'package:buzzing/models/idl/entity.pbenum.dart';
 
 import 'package:buzzing/models/idl/meeting.pb.dart';
 import 'package:buzzing/provider/im_provider.dart';
@@ -123,12 +122,12 @@ class _MessageBoxState extends ConsumerState<MessageBox> {
               _buildContent(im),
               if (im.translationCache[msg.id]?.containsKey('zh') == true) ...[
                 const SizedBox(height: 6),
-                Divider(height: 1, color: cs.outlineVariant.withOpacity(0.3)),
+                Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3)),
                 const SizedBox(height: 4),
                 Text(
                   im.translationCache[msg.id]!['zh']!,
                   style: tt.bodySmall?.copyWith(
-                    color: isSelf ? cs.onPrimaryContainer.withOpacity(0.85) : cs.onSurfaceVariant,
+                    color: isSelf ? cs.onPrimaryContainer.withValues(alpha: 0.85) : cs.onSurfaceVariant,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -1301,13 +1300,13 @@ class _ImageContent extends StatelessWidget {
               width: w,
               height: h,
               fit: BoxFit.cover,
-              placeholder: (_, __) => Container(
+              placeholder: (_, _) => Container(
                 width: w,
                 height: h,
                 color: cs.surfaceContainerLow,
                 child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
-              errorWidget: (_, __, ___) => Container(
+              errorWidget: (_, _, _) => Container(
                 width: w,
                 height: h,
                 color: cs.errorContainer,
@@ -1423,13 +1422,13 @@ class _VideoContent extends StatelessWidget {
                     width: 200,
                     height: 150,
                     fit: BoxFit.cover,
-                    placeholder: (_, __) => Container(
+                    placeholder: (_, _) => Container(
                       width: 200,
                       height: 150,
                       color: cs.surfaceContainerHighest,
                       child: Icon(Icons.movie_creation_outlined, size: 40, color: cs.onSurfaceVariant),
                     ),
-                    errorWidget: (_, __, ___) => Container(
+                    errorWidget: (_, _, _) => Container(
                       width: 200,
                       height: 150,
                       color: cs.surfaceContainerHighest,
@@ -1516,7 +1515,7 @@ class _LocationContent extends StatelessWidget {
                 width: 240,
                 height: 160,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   width: 240,
                   height: 160,
                   color: cs.surfaceContainerHighest,
@@ -1595,7 +1594,7 @@ class _CardContent extends StatelessWidget {
           width: double.infinity,
           height: 120,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
+          errorBuilder: (_, _, _) => Container(
             height: 120,
             color: cs.surfaceContainerHighest,
             child: Icon(Icons.broken_image, color: cs.onSurfaceVariant),
@@ -1628,7 +1627,7 @@ class _CardContent extends StatelessWidget {
                       card.iconUrl,
                       width: 20,
                       height: 20,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
                 Expanded(

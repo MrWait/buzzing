@@ -10,8 +10,7 @@ class DebounceButton extends StatefulWidget {
   final Future Function() onTap;
   final Duration? duration;
   const DebounceButton(
-      {Key? key, required this.builder, required this.onTap, this.duration})
-      : super(key: key);
+      {super.key, required this.builder, required this.onTap, this.duration});
   @override
   State<StatefulWidget> createState() => _DebounceButtonState();
 }

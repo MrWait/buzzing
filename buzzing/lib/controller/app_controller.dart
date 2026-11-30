@@ -2,14 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:buzzing/i18n/strings.g.dart';
-import 'package:buzzing/utils/config/config.dart';
-import 'package:buzzing/utils/upgrade_manager.dart';
 import 'package:buzzing/utils/logger_util.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:rxdart/rxdart.dart';
-import 'package:flutter/material.dart';
 import 'package:uuid/v4.dart';
 
 class SubWindow {
@@ -84,7 +81,7 @@ class AppController {
       var argument = call.arguments as String;
       var arg = jsonDecode(argument) as Map<String, dynamic>;
       if (call.method != "sub_window_tick" && call.method != "sub_window_log") {
-        L.d("handle sub window event: ${call}, arg: ${arg}");
+        L.d("handle sub window event: $call, arg: $arg");
       }
       switch (call.method) {
         case "sub_window_close":
@@ -171,7 +168,7 @@ class AppController {
         // 注意：必须用 controller.invokeMethod（基于 windowId 的 unidirectional channel），
         // 不能用 WindowMethodChannel(tag)（bidirectional 模式，主窗口未注册会失败）
         arguments['app'] = tag;
-        L.d("reuse window: $tag, args: ${arguments}");
+        L.d("reuse window: $tag, args: $arguments");
         try {
           await window.controller.show();
           await window.controller.invokeMethod('reactivate', jsonEncode(arguments));
@@ -189,7 +186,7 @@ class AppController {
 
     arguments['app'] = tag;
     var arg = jsonEncode(arguments);
-    L.d("new window arg: ${arg}");
+    L.d("new window arg: $arg");
 
     final controller = await WindowController.create(
       WindowConfiguration(hiddenAtLaunch: false, arguments: arg),
@@ -296,7 +293,7 @@ class AppController {
   }
 
   void changeTheme(int newTheme) {
-    this.theme = newTheme;
+    theme = newTheme;
   }
 
   void onReady() {

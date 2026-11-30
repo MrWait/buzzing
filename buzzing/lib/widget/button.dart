@@ -1,10 +1,9 @@
-import 'package:buzzing/res/theme.dart';
 import 'package:buzzing/utils/screen_ext.dart';
 import 'package:flutter/material.dart';
 
 class Button extends StatelessWidget {
   const Button({
-    Key? key,
+    super.key,
     required this.text,
     this.enabled = true,
     this.color,
@@ -15,7 +14,7 @@ class Button extends StatelessWidget {
     this.onTap,
     this.height,
     this.margin,
-  }) : super(key: key);
+  });
   final Color? color;
   final Color? disabledColor;
   final double radius;
@@ -63,6 +62,6 @@ Widget NaviButton(BuildContext context, Function()? onTap, IconData? icon) {
   return GestureDetector(
       onTap: onTap ?? () => {},
       behavior: HitTestBehavior.translucent,
-      child: Container(
+      child: SizedBox(
           height: 44, width: 44, child: Icon(icon, color: cs.primary)));
 }
