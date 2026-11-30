@@ -93,6 +93,53 @@ Buzzing 是一个企业级协作平台（类飞书/钉钉/Slack），包含完�
   - 需要在持锁块内变更缓存状态、块外再调推送类函数时，先在锁内取出所需数据（如 `user_ids`、`version`），释放锁后再调用。
   - 读锁内可再取读锁（reader 可重入）；写锁内取读锁/写锁均会自死锁。
 
+## MCP / Flutter Driver（本地 Agent 测试）
+
+项目根目录的 `opencode.jsonc` 已接入官方 Dart/Flutter MCP server，优先用它做 Flutter 侧的
+分析、测试和 UI 冒烟，而不是反复手写 `flutter test` / 截图命令。
+
+### 配置与验证
+
+- 配置位置：`opencode.jsonc` → `mcp.servers.dart`
+- 已启用 category：`cli`（`run_tests` / `dart_fix` / `dart_format`）、`flutter_app_lifecycle`
+- 验证：`opencode mcp list` 应显示 `dart connected`
+- 查看版本：`dart mcp-server --version`
+
+### 使用约定
+
+- Flutter 改动后优先调用：
+  - `tools.dart.run_tests`（root 指向 `buzzing/buzzing`）
+  - `tools.dart.analyze_files`
+  - `dart format` / `dart_fix` 按需
+- 运行中 app 的检查流程：
+  1. `dtd` → `listDtdUris`
+  2. `dtd` → `connect`（选择 workspace 匹配的 URI）
+  3. `dtd` → `listConnectedApps`
+  4. 使用 `get_runtime_errors` / `widget_inspector` / `hot_reload` / `flutter_driver_command`
+- 启动带 Driver 的客户端：
+  ```bash
+  flutter run -d macos --dart-define=ENABLE_FLUTTER_DRIVER=true
+  ```
+- 新增可交互控件时，必须加稳定的 `ValueKey` 或 `Semantics`。
+  - AI 页面已有：`nav_ai`、`ai_new_task`、`ai_search_toggle`、`ai_sidebar_*`、
+    `ai_group_add_*`、`ai_group_menu_*`、`ai_session_*`、`ai_template_*`、
+    `ai_new_task_input/send`、`ai_chat_input/send/stop`、`ai_inspector_toggle`、`ai_retry`
+
+### Flutter Driver 限制
+
+- 只支持 finder，不支持像素坐标点击
+- `ChoiceChip` 等控件用 `ByValueKey` 点击可能超时，改用 `ByText`
+- `enter_text` 前先 `tap` 输入框；多个输入框必须用 key 或 semantics 区分
+- 有持续动画时先 `set_frame_sync=false`
+- hover、右键、拖拽面板、焦点顺序仍主要依赖 widget test / 人工检查
+
+### 边界
+
+- MCP 是本地 Agent 工具，不进入 CI；CI 仍使用 `flutter test` / `cargo test`
+- release 禁止启用 `ENABLE_FLUTTER_DRIVER`
+- 若 MCP 启动的客户端出现 `command not support` 或枚举缺失，先重建 Rust：
+  `cd buzzing/rust && cargo build --release`，再重新 `flutter build/run`
+
 ## 文档导航
 
 | 文档 | 描述 |
