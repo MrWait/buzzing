@@ -932,6 +932,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
         children: [
           if (widget.onExpandSidebar != null)
             IconButton(
+              key: const ValueKey('ai_sidebar_expand_chat'),
               tooltip: t.aiExpandSidebar,
               icon: const Icon(Icons.menu_open),
               onPressed: widget.onExpandSidebar,
@@ -965,6 +966,7 @@ class _AiChatViewState extends ConsumerState<AiChatView> {
             ),
           ),
           IconButton(
+            key: const ValueKey('ai_inspector_toggle'),
             tooltip: t.aiInspector,
             isSelected: _inspectorOpen,
             onPressed: () => setState(() => _inspectorOpen = !_inspectorOpen),

@@ -78,10 +78,17 @@ class NaviBar extends ConsumerWidget {
               final router = GoRouter.of(context);
               router.go(AppRoute.OFFICE);
             }, Icons.description),
-            NaviButton(context, () {
-              final router = GoRouter.of(context);
-              router.go(AppRoute.AI);
-            }, Icons.auto_awesome),
+            Semantics(
+              label: 'AI Work',
+              button: true,
+              child: KeyedSubtree(
+                key: const ValueKey('nav_ai'),
+                child: NaviButton(context, () {
+                  final router = GoRouter.of(context);
+                  router.go(AppRoute.AI);
+                }, Icons.auto_awesome),
+              ),
+            ),
           ],
         ),
       ),

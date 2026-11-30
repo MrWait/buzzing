@@ -11,6 +11,7 @@ import 'package:buzzing/utils/config/config.dart';
 import 'package:buzzing/utils/platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_driver/driver_extension.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -71,6 +72,12 @@ Future<Null> main(List<String> args) async {
     return;
   }
   BindingBase.debugZoneErrorsAreFatal = true;
+
+  // Gated Flutter Driver entry for local agent-driven UI checks. Bake it in at
+  // compile time so release builds never expose the driver extension.
+  if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) {
+    enableFlutterDriverExtension();
+  }
 
   FlutterError.onError = (FlutterErrorDetails details) async {
     if (kDebugMode || kProfileMode) {
@@ -242,6 +249,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
 /*
 import 'package:flutter/material.dart';
+import 'package:flutter_driver/driver_extension.dart';
 import 'package:buzzing/ffi/rust/ffi/flutter.dart';
 import 'package:buzzing/ffi/rust/frb_generated.dart';
 

@@ -623,6 +623,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                 else
                   const Spacer(),
                 IconButton(
+                  key: const ValueKey('ai_search_toggle'),
                   tooltip: _searchOpen ? t.cancel : t.aiSearchHint,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setState(() {
@@ -640,6 +641,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                 ),
                 if (!mobile)
                   IconButton(
+                    key: const ValueKey('ai_sidebar_collapse'),
                     tooltip: t.aiCollapseSidebar,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _sidebarHidden = true),
@@ -652,6 +654,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
               child: TextField(
+                key: const ValueKey('ai_search_input'),
                 controller: _search,
                 autofocus: true,
                 decoration: InputDecoration(
@@ -673,6 +676,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
+                key: const ValueKey('ai_new_task'),
                 onPressed: _startNewTask,
                 icon: const Icon(Icons.add, size: 18),
                 label: Text(t.aiNewTask),
@@ -683,9 +687,20 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: Text(
-                _error!,
-                style: TextStyle(color: cs.error, fontSize: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: TextStyle(color: cs.error, fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('ai_retry'),
+                    onPressed: _busy ? null : _refresh,
+                    child: Text(t.aiRetry),
+                  ),
+                ],
               ),
             ),
           Expanded(
@@ -839,6 +854,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                     ),
                   ),
                   IconButton(
+                    key: ValueKey('ai_group_add_${workspace.path}'),
                     tooltip: t.aiNewSession,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _createInGroup(workspace.path),
@@ -846,6 +862,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
                   ),
                   if (!isGlobal)
                     PopupMenuButton<String>(
+                      key: ValueKey('ai_group_menu_${workspace.path}'),
                       icon: const Icon(Icons.more_horiz, size: 18),
                       padding: EdgeInsets.zero,
                       onSelected: (action) {
@@ -934,6 +951,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
     return Padding(
       padding: EdgeInsets.only(left: indented ? 28 : 4, right: 2, bottom: 1),
       child: Material(
+        key: ValueKey('ai_session_${session.id}'),
         color: selected
             ? cs.primary.withValues(alpha: 0.10)
             : Colors.transparent,
@@ -1046,6 +1064,7 @@ class _AiWorkPageState extends ConsumerState<AiWorkPage> {
             top: 6,
             left: 8,
             child: IconButton.filledTonal(
+              key: const ValueKey('ai_sidebar_expand'),
               tooltip: t.aiExpandSidebar,
               onPressed: () => setState(() => _sidebarHidden = false),
               icon: const Icon(Icons.menu_open, size: 20),

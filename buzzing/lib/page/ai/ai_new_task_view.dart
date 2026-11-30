@@ -292,6 +292,7 @@ class _AiNewTaskViewState extends State<AiNewTaskView> {
                         ],
                       ),
                     TextField(
+                      key: const ValueKey('ai_new_task_input'),
                       controller: _input,
                       minLines: 4,
                       maxLines: 10,
@@ -305,6 +306,7 @@ class _AiNewTaskViewState extends State<AiNewTaskView> {
                     Row(
                       children: [
                         IconButton(
+                          key: const ValueKey('ai_new_task_attach'),
                           tooltip: t.aiAttach,
                           onPressed: _busy ? null : _pickFiles,
                           icon: const Icon(Icons.add),
@@ -359,6 +361,7 @@ class _AiNewTaskViewState extends State<AiNewTaskView> {
                         ),
                         const SizedBox(width: 6),
                         IconButton.filled(
+                          key: const ValueKey('ai_new_task_send'),
                           onPressed: _busy ? null : _send,
                           tooltip: t.aiSend,
                           icon: _busy
@@ -380,6 +383,7 @@ class _AiNewTaskViewState extends State<AiNewTaskView> {
               Row(
                 children: [
                   PopupMenuButton<String>(
+                    key: const ValueKey('ai_group_selector'),
                     tooltip: t.aiSelectGroup,
                     onSelected: widget.onGroupChanged,
                     itemBuilder: (menuContext) => [
@@ -487,24 +491,28 @@ class _AiNewTaskViewState extends State<AiNewTaskView> {
 
   List<_TaskTemplate> get _templates => [
     _TaskTemplate(
+      id: 'code',
       label: t.aiTemplateCode,
       mode: 'build',
       context: _TaskContext.none,
       prompt: '请帮我实现以下需求，并在完成后说明改动和验证结果：\n\n',
     ),
     _TaskTemplate(
+      id: 'analyze',
       label: t.aiTemplateAnalyze,
       mode: 'plan',
       context: _TaskContext.tree,
       prompt: '请分析这个项目的结构、技术栈和关键模块，先不要修改文件。\n\n',
     ),
     _TaskTemplate(
+      id: 'doc',
       label: t.aiTemplateDoc,
       mode: 'build',
       context: _TaskContext.readme,
       prompt: '请为以下内容编写文档，包含目标、用法和示例：\n\n',
     ),
     _TaskTemplate(
+      id: 'debug',
       label: t.aiTemplateDebug,
       mode: 'build',
       context: _TaskContext.none,
@@ -517,12 +525,14 @@ enum _TaskContext { none, tree, readme }
 
 class _TaskTemplate {
   const _TaskTemplate({
+    required this.id,
     required this.label,
     required this.mode,
     required this.context,
     required this.prompt,
   });
 
+  final String id;
   final String label;
   final String mode;
   final _TaskContext context;
